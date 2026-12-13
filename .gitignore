@@ -4,3 +4,7 @@ venv/
 .local_assets/
 *.tmp
 *.env
+
+# Python bytecode
+__pycache__/
+*.pyc
