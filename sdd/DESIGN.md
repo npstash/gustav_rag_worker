@@ -26,6 +26,7 @@ flowchart LR
     subgraph S[Project boundary]
         R[gustaw_rag_worker]
     end
+    R -->|read secrets, Unix socket| K[Credential daemon]
     R -->|read recordings, filesystem| F[(Recording store)]
     R -->|read photos, WebDAV over HTTPS| N[Nextcloud AIO]
     R -->|read selected accounts, OAuth over HTTPS| G[Gmail, Drive and Docs]
@@ -42,6 +43,7 @@ flowchart LR
 - **Operator:** Manages external services and grants source access.
 - **Authorized agent:** Retrieves evidence and original source references.
 - **gustaw_rag_worker:** Imports source data and serves authorized retrieval requests.
+- **Credential daemon:** Supplies authorized secrets from the configured vault.
 - **Recording store:** Supplies local recording files.
 - **Nextcloud AIO:** Supplies photos through WebDAV.
 - **Gmail, Drive and Docs:** Supply authorized mail, document metadata, and document text.
@@ -102,7 +104,7 @@ flowchart LR
     Z -->|restrict partitions| Q[Retrieval engine]
     Q -->|embed query| E[Embedding adapter]
     Q -->|select authorized evidence| D[Database repository]
-    K[Secrets proxy] -->|provide selected secrets| C
+    K[Credentials] -->|provide selected secrets| C
     K -->|provide route credentials| M
     K -->|provide TLS key| G
 ```
@@ -125,7 +127,7 @@ Section 9 describes backup and restore.
 
 #### MCP endpoint
 
-The gateway serves MCP_PATH (`/mcp`) over Streamable HTTP at MCP_PUBLIC_URL (HTTPS on the target host, port 8443, path /mcp).
+The gateway serves MCP_PATH (`/mcp`) over Streamable HTTP at MCP_PUBLIC_URL.
 It negotiates the protocol with the SDK using MCP_PROTOCOL (`2025-11-25`).
 POST supports initialization, notifications, `tools/list`, and `tools/call`.
 GET returns the transport's method error when the gateway offers no event stream.
@@ -206,7 +208,7 @@ The logger hashes source IDs where correlation permits it. Docker limits and rot
 | Source connector | Inventory or change page, cursor proposal, revision-checked fetch | Scheduler, stage executor |
 | Audio adapter | Transcript turns, speaker status, timestamps, warnings | Stage executor |
 | Model adapters | Policy-checked summary, image description, embeddings | Stage executor, retrieval engine |
-| Secrets proxy | Read a logical secret using one configured provider | Each process at startup |
+| Credentials | Preload command secrets and read them by logical name | Each process that needs secrets |
 | Job and artifact repositories | Durable page, fenced lease, immutable stage outputs | Scheduler, stage executor, backup |
 | RAG publisher | Idempotent staging, conditional publication, tombstone | Stage executor |
 | Backup coordinator | Export a database snapshot with artifact pins | Backup scheduler, operator |
@@ -216,7 +218,7 @@ The logger hashes source IDs where correlation permits it. Docker limits and rot
 Recordings come from read-only roots. Walks at POLL_INTERVAL (300 s) may use filesystem events as additional hints.
 Section 7 describes file stability, cursor commits, and incomplete inventories.
 
-A dedicated read-only account uses an app password at NEXTCLOUD_URL (HTTPS URL of the AIO frontend).
+A dedicated read-only account uses an app password at NEXTCLOUD_URL.
 The connector uses bounded-depth WebDAV `PROPFIND` and an ETag-checked `GET`.
 It never reads the AIO database or managed data directory.
 The identity is `oc:fileid`. A rename changes the locator, and an ETag indicates a revision.
@@ -282,7 +284,7 @@ ALLOW_INCOMPLETE_DIARIZATION (`false`) controls incomplete publication with the 
 
 #### Model adapters
 
-The default summary route selects the dedicated local-only OpenCode agent BROKER_AGENT (`rag-local-example`).
+The default summary route selects the dedicated local-only OpenCode agent BROKER_AGENT.
 BROKER_URL (HTTPS through the Docker host gateway, port 38443) serves the session API and event stream with Basic authentication.
 The adapter creates an isolated session through `/agents/{agent}/sessions`.
 It connects the event stream before it submits the command to `/commands`.
@@ -300,7 +302,7 @@ The v1 adapter selects a model by provider and model ID.
 Neither the broker routes nor an OpenAI chat endpoint define the direct OpenCode interface.
 A route needs a verified contract and a working agent behind it.
 
-When broker sessions cannot accept images, the worker sends normalized bytes to the OpenAI-compatible LM_STUDIO_URL (`http://192.0.2.18:1234/v1`).
+When broker sessions cannot accept images, the worker sends normalized bytes to the OpenAI-compatible LM_STUDIO_URL.
 It sends no URL for the model to fetch.
 A fixture verifies the model can identify distinct objects and visible text.
 A successful HTTP response alone does not establish image support.
@@ -319,12 +321,17 @@ Quota counters persist on the primary disk.
 All agent sessions disable tools, shell, files, web access, and MCP calls.
 The router rejects any route that cannot enforce this restriction.
 
-#### Secrets proxy
+#### Credentials
 
-Every process reads secrets through an unchanged copy of the secrets proxy.
-The proxy selects one provider at process startup. Section 8 defines the configuration and secret inputs.
-A missing, locked, or empty secret stops the affected process. Errors contain no secret value.
-The provider never falls back to another provider.
+Each process that needs secrets creates one maya-auth store with `CredentialStoreFactory.default(socket=credentials.socket)`.
+It preloads the configured secrets for its command once, at startup.
+Restore preloads the archive and target selections together.
+The store checks the credential daemon, then the vault, then the configured environment variable or its corresponding `_FILE` path.
+The preload removes the secret variables from the environment before a process starts children.
+
+`Secrets.get_secret(name)` returns the preloaded value for the configured logical name.
+A missing value raises `SecretNotFoundError` during preload. The process stops.
+An unknown logical name raises `CredentialStoreError`. Errors contain no secret values.
 
 The worker never creates, writes, generates, rotates, or stores a secret.
 
@@ -517,9 +524,8 @@ Character offsets refer to one immutable extracted version.
 
 The application reads the read-only JSON configuration at `/run/config/config.json`.
 Private deployment configuration belongs in the project's ignored `.local_assets/deployment/` directory.
-The non-secret example describes endpoints, account templates, model labels, paths, tables, and secret references.
-It includes dummy deployment inputs. Public Google APIs use their published endpoints.
-The validator rejects unknown fields, duplicate identities, unsafe paths, and example-only configuration before it reads secrets.
+The non-secret configuration describes endpoints, accounts, model labels, paths, tables, and secret references. Public Google APIs use their published endpoints.
+The validator rejects unknown fields, duplicate identities, unsafe paths, and required placeholder values before it reads secrets.
 
 Enabled dependencies need explicit source IDs, account IDs, provider selections, and resolved values.
 Unused optional dependencies can retain dummy fields.
@@ -529,9 +535,10 @@ Readiness checks cover DNS, certificates, disk identity, access rights, schema, 
 A missing capability blocks only the affected source or route and appears in local status.
 Missing TLS or authentication prevents the MCP listener from starting.
 
-The configuration uses VAULT (empty text) and a logical name map in `credentials.secrets`.
-Each mapping has `entry`, `key`, and `env`. These select the vault entry, field, and environment variable.
-Each entry field has its own logical name. Source and model configuration refer to those names.
+The configuration requires a nonempty vault name in `credentials.vault` and an absolute Unix socket path in `credentials.socket`.
+Each logical name in `credentials.secrets` maps to a nonempty `system`, `key`, and `env`.
+These fields identify the system, the key within that system, and the environment variable.
+Each key has its own logical name. Source and model configuration refer to those names.
 The configuration holds no secret values.
 
 | Consumer | Secret references |
@@ -547,19 +554,14 @@ The configuration holds no secret values.
 | Local models and audio | Model API key and optional embedding and audio API keys |
 | Borg | Passphrase selected by `backup.passphrase_secret` |
 
-The secrets proxy exposes `Secrets.get_secret(name)`. An unavailable secret raises a redacted `SecretError`.
-The provider selection follows the [SRS default](SRS.md#default-values).
-With a configured vault, the provider uses `credstore.get_credential`.
-The unchanged dependency lookup uses `dependencies.txt` to locate the vault and vault tool by name.
-The tool needs cryptography, keyring, and controlled write access to its access log.
-
+The application services preload database, TLS, cursor, and enabled dependency secrets.
+The backup role preloads only its database password and Borg passphrase.
+Restore selects the archive passphrase and the database credential from the target configuration.
+The supervisor, offline validator, health check, storage check, and diagnostic command need no secrets.
+Local migration and principal administration select the administrative database credential.
+Principal registration also selects the supplied principal token.
+Status, import pause and resume, job retry, and reindexing select the application database credential.
 Runtime processes never enroll a clone or change administrative keys.
-
-With VAULT (empty text), the environment provider reads the configured variable or its corresponding `_FILE` path.
-A file can carry a multiline value. The provider removes both variables after reading.
-The application reads only its database, TLS, cursor, and enabled dependency secrets.
-The backup role reads only its database password and Borg passphrase.
-Each other process reads only the inputs for its operation at startup.
 
 The operator supplies all credentials outside the worker, including refresh tokens, bearer tokens, and database role passwords.
 A token uses URL-safe text from at least MCP_TOKEN_MIN_BYTES (32 bytes) of random data.
@@ -601,6 +603,7 @@ The maintenance role runs once and has no published port.
 | FastAPI, Uvicorn | Application | Internal HTTP and TLS service |
 | Official MCP Python SDK | Application | Protocol negotiation, tool schemas, Streamable HTTP |
 | SQLAlchemy, asyncpg, Alembic | Application and maintenance | Persistence, PostgreSQL access, migrations |
+| maya-auth | All roles that need secrets | Credential store from its pinned release wheel |
 | HTTPX, google-auth | Application | HTTP calls subject to HTTP_TIMEOUT (60 s) and access-token refresh |
 | Python email parser, lxml | Application | MIME and safe HTML text extraction |
 | Pillow, pillow-heif | Application | Photo decode, orientation correction, normalization |
@@ -609,12 +612,9 @@ The maintenance role runs once and has no published port.
 
 The release lock records source and dependency commits, image digests, and package versions.
 It records SDK compatibility, Borg release series, and PostgreSQL client and server compatibility.
-The image includes application code and its dependency map at `/app`.
-It contains no part of the vault tool or its repository.
-A vault deployment mounts the vault read-write and the external tool read-only through a Compose override.
-The dependency map locates both under the project layout.
-
-Without a vault, each role receives a separate private environment file with mode 600.
+The image installs the pinned maya-auth 0.0.4 wheel. The project needs no checkout of a credential library or vault.
+A role can use the credential daemon through its configured Unix socket.
+For environment inputs, each role receives only its own secret variables in a private file with mode 600.
 
 The operator supplies the database bootstrap password through a file on the target host's tmpfs.
 The operator creates database roles DB_APP_USER (`rag_app`) and DB_BACKUP_USER (`rag_backup`) and their passwords.
@@ -648,7 +648,7 @@ Loss of the backup disk during operation marks recovery stale and prevents pruni
 
 Only the application publishes MCP_PORT (8443 TCP) on LAN_BIND_IP (192.0.2.15).
 Inside the container, the listener at MCP_CONTAINER_HOST (0.0.0.0) terminates TLS.
-The firewall and Docker forwarding rules restrict IPv4 and IPv6 clients to the permitted LAN, configured by LAN_ALLOWED_CIDR (192.0.2.0/24).
+The firewall and Docker forwarding rules restrict IPv4 and IPv6 clients to the permitted LAN, configured by LAN_ALLOWED_CIDR.
 The internal RAG listener uses RAG_BIND (`127.0.0.1:8081`).
 Only the private Docker network exposes DB_HOST (Compose service `db`) at DB_PORT (5432 TCP).
 The backup service has only the private database network and no listener.
@@ -737,6 +737,8 @@ Changed extractors, prompts, or models change the processing-profile hash.
 ### 9.4 Verification environment
 
 Static, unit, functional, and quality checks use `tests/static/`, `tests/unit/`, `tests/functional/`, and `tests/qas/`, respectively.
+Tests use a fake maya-auth credential store and require no live credentials or checkout of another repository.
+Functional tests use private PostgreSQL with pgvector. Borg tests use the installed executable or a project-local distribution package.
 Each phase runs even if a previous phase fails. Test output belongs in the project's `.local_assets/` directory.
 The [STP](STP.md) defines manual procedures.
 
@@ -754,12 +756,11 @@ The [STP](STP.md) defines manual procedures.
 - **MISSING:** Dedicated broker authorization or an accepted operational trust boundary. [#6](https://github.com/npstash/gustaw_rag_worker/issues/6)
 - **MISSING:** Build repository, immutable commits, image digests, and certificate identity. [#7](https://github.com/npstash/gustaw_rag_worker/issues/7)
 - **MISSING:** Credential mappings, disk UUIDs, and independent recovery material. [#8](https://github.com/npstash/gustaw_rag_worker/issues/8)
-- **MISSING:** Container layout for the provisioning user, a tmpfs home, and XDG mounts at matching paths. [#9](https://github.com/npstash/gustaw_rag_worker/issues/9)
+- **MISSING:** Container layout for the provisioning user, a tmpfs home, XDG mounts, and a read-only credential daemon socket mount. [#9](https://github.com/npstash/gustaw_rag_worker/issues/9)
 - **MISSING:** Role-specific file mounts for secrets supplied by file, including the TLS key. [#10](https://github.com/npstash/gustaw_rag_worker/issues/10)
 
 ## 12. Default values
 
-The [SRS](SRS.md#default-values) defines the vault selection default.
 The [QAS](QAS.md#default-values) defines evaluation values, the configured backup interval, and container memory limits.
 The endpoint rows below describe the address roles without deployment host names.
 
@@ -768,12 +769,12 @@ The endpoint rows below describe the address roles without deployment host names
 | CONFIG_SCHEMA | 1 | version | schema_version | Initial configuration contract |
 | SYSTEM_NAME | gustaw_rag_worker | name | system_name | Project identity |
 | LAN_BIND_IP | 192.0.2.15 | IPv4 address | deployment.lan_ip | Documentation-only host address |
-| LAN_ALLOWED_CIDR | 192.0.2.0/24 | CIDR | deployment.lan_cidr | Documentation-only client network |
+| LAN_ALLOWED_CIDR | — | CIDR | deployment.lan_cidr | Configured LAN client network |
 | MCP_PORT | 8443 | TCP port | mcp.port | Sole published application port |
 | MCP_PROTOCOL | 2025-11-25 | protocol version | mcp.protocol | Deliberate compatibility baseline |
 | MCP_CONTAINER_HOST | 0.0.0.0 | address | mcp.listen_host | Container listener, constrained by host publish address |
 | MCP_PATH | /mcp | path | mcp.path | MCP transport endpoint |
-| MCP_PUBLIC_URL | HTTPS on the target host, port 8443, path /mcp | URL | mcp.public_url | Public MCP endpoint in the example |
+| MCP_PUBLIC_URL | — | URL | mcp.public_url | Configured public MCP endpoint |
 | RAG_BIND | 127.0.0.1:8081 | socket | rag.internal_bind | Container-only RAG listener |
 | PRIMARY_ROOT | /srv/rag-data | host path | storage.host_primary_root | Primary mounted filesystem |
 | RECORDINGS_ROOT | /srv/phone-recordings | host path | storage.host_recordings_root | Read-only source mount |
@@ -827,9 +828,9 @@ The endpoint rows below describe the address roles without deployment host names
 | MODEL_CLOUD_ALLOWED | false | boolean | models.cloud_allowed | No cloud model disclosure by default |
 | SUMMARY_OUTPUT_TOKENS | 512 | tokens | models.summary_output_tokens | Summary output bound |
 | BROKER_URL | HTTPS through the Docker host gateway, port 38443 | URL | models.broker.base_url | Local broker through the host bridge |
-| BROKER_AGENT | rag-local-example | name | models.broker.agent | Dedicated tool-disabled profile |
+| BROKER_AGENT | — | name | models.broker.agent | Dedicated tool-disabled profile |
 | OPENCODE_URL | HTTP through the Docker host gateway, port 4096 | URL | models.opencode.base_url | Optional direct adapter |
-| LM_STUDIO_URL | http://192.0.2.18:1234/v1 | URL | models.lm_studio.base_url | Dummy local-network model server |
+| LM_STUDIO_URL | — | URL | models.lm_studio.base_url | Configured local-network model server |
 | OLLAMA_URL | HTTP through the Docker host gateway, port 11434 | URL | models.ollama.base_url | Local embeddings and optional text model |
 | EMBEDDING_MODEL | embeddinggemma | model ID | models.ollama.embedding_model | Candidate; validate availability and quality |
 | EMBEDDING_DIMENSIONS | 768 | dimensions | models.ollama.embedding_dimensions | Candidate profile; reject runtime mismatch |
@@ -837,7 +838,7 @@ The endpoint rows below describe the address roles without deployment host names
 | AUDIO_PART_BYTES | 24000000 | bytes | audio.part_max_bytes | Conservative encoded upload bound |
 | AUDIO_OVERLAP | 2 | s | audio.overlap_seconds | Cross-part timestamp overlap |
 | ALLOW_INCOMPLETE_DIARIZATION | false | boolean | audio.allow_incomplete_diarization | Keep complete-audio requirement strict |
-| NEXTCLOUD_URL | HTTPS URL of the AIO frontend | URL | sources.nextcloud.base_url | Example AIO frontend |
+| NEXTCLOUD_URL | — | URL | sources.nextcloud.base_url | Configured AIO frontend |
 | BORG_REPOSITORY | /backup/borg/gustaw_rag_worker | path | backup.repository | Dedicated archive repository |
 | BORG_ENCRYPTION | repokey-blake2 | Borg mode | backup.encryption | Borg stable-series encrypted repository |
 | KEEP_DAILY | 7 | archives | backup.keep_daily | Daily retention buckets |
@@ -852,4 +853,4 @@ The endpoint rows below describe the address roles without deployment host names
 | APP_HEALTH_RETRIES | 3 | attempts | compose.services.app.healthcheck.retries | Application health failure threshold |
 | DB_HEALTH_INTERVAL | 10 | s | compose.services.db.healthcheck.interval | Database health interval |
 | DB_HEALTH_RETRIES | 6 | attempts | compose.services.db.healthcheck.retries | Database health failure threshold |
-| CLOUD_REQUEST_CAP | 0 | requests/day | models.cloudflare.daily_request_cap | Cloud route disabled until configured |
+| CLOUD_REQUEST_CAP | 0 | requests/day | models.cloudflare.daily_request_cap, models.claude.daily_request_cap | Cloud route disabled until configured |

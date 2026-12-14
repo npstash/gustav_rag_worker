@@ -1,12 +1,16 @@
 # gustaw_rag_worker
 
-The worker imports phone recordings, Nextcloud photos, Gmail messages, and Google Docs into a local retrieval service.
-It transcribes recordings with speaker labels, describes photos, and summarizes source content.
-Authorized agents search through HTTP MCP and receive evidence with links or filenames for the original resources.
+A local RAG worker for Gustaw. It imports phone recordings, Nextcloud photos, Gmail messages and Google Docs.
+It makes transcripts, photo descriptions, summaries and searchable chunks.
+An authenticated HTTP MCP endpoint gives the evidence with references to the original resources.
 
-- [Product requirements](sdd/PRD.md)
-- [Software requirements](sdd/SRS.md)
-- [Quality attribute scenarios](sdd/QAS.md)
-- [Design](sdd/DESIGN.md)
-- [Software test plan](sdd/STP.md)
-- [Architecture decision log](sdd/ADL.md)
+License: [LICENSE](LICENSE).
+
+## Documents
+
+- [PRD](sdd/PRD.md): goals, scope and user stories.
+- [SRS](sdd/SRS.md): required behaviour.
+- [QAS](sdd/QAS.md): quality attribute scenarios.
+- [DESIGN](sdd/DESIGN.md): architecture, interfaces, configuration, deployment and default values.
+- [STP](sdd/STP.md): software test plan.
+- [ADL](sdd/ADL.md): architecture decision log.

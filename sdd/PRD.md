@@ -17,7 +17,7 @@
 
 | Metric | Current state | Target |
 | --- | --- | --- |
-| Source coverage | — | The acceptance checks pass for recordings, photos, mail, and documents. |
+| Source coverage | — | The manual tests in the [STP](STP.md#6-manual-tests) pass for recordings, photos, mail, and documents. |
 | Evidence traceability | — | Each result includes an original reference and an evidence locator. |
 | Isolation | — | Only the authenticated MCP endpoint accepts LAN connections. |
 | Recovery | — | An isolated restore meets [QAS-004](QAS.md#qas-004--recoverability). |
@@ -34,7 +34,7 @@
 - Photo descriptions from a verified local vision model.
 - Summaries, evidence chunks, embeddings, and local hybrid search.
 - Authenticated MCP access to authorized accounts, with original links and recording filenames.
-- A secrets proxy that reads from the configured vault or, otherwise, from the environment.
+- Secret access through the credential store of maya-auth.
 - One application image and a separate PostgreSQL container on the target host.
 - **MISSING:** Confirmation that the target host runs Ubuntu Server and supports Docker. [#21](https://github.com/npstash/gustaw_rag_worker/issues/21)
 - Compose builds and deployment, operator instructions, monitoring, and encrypted Borg backups.
@@ -54,10 +54,10 @@ The [SRS](SRS.md) specifies source imports, extraction, retrieval, access contro
 
 ## 6. Non-functional requirements
 
-- **Performance:** [QAS-001](QAS.md#qas-001--freshness) and [QAS-002](QAS.md#qas-002--retrieval-latency).
+- **Performance:** [QAS-002](QAS.md#qas-002--retrieval-latency).
 - **Security:** [QAS-003](QAS.md#qas-003--security-boundary).
-- **Scalability:** —
-- **Availability:** [QAS-004](QAS.md#qas-004--recoverability), [QAS-005](QAS.md#qas-005--crash-consistency-and-bounded-recovery), [QAS-007](QAS.md#qas-007--resource-and-dependency-isolation), and [QAS-008](QAS.md#qas-008--backup-failure-visibility).
+- **Scalability:** [QAS-007](QAS.md#qas-007--resource-and-dependency-isolation).
+- **Availability:** [QAS-001](QAS.md#qas-001--freshness), [QAS-004](QAS.md#qas-004--recoverability), [QAS-005](QAS.md#qas-005--crash-consistency-and-bounded-recovery), and [QAS-008](QAS.md#qas-008--backup-failure-visibility).
 - **Retrieval and extraction quality:** [QAS-006](QAS.md#qas-006--retrieval-and-extraction-usefulness).
 
 ## 7. User stories (living layer — GitHub Issues)

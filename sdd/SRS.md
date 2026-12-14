@@ -120,11 +120,8 @@ The MCP service shall enforce principal permissions before reading document cont
 
 #### REQ-028 — Credential providers
 
-The application shall limit secret operations to reads through the secrets proxy.
-
-- Given a configured vault, when the application requests a secret, then the proxy reads from that vault.
-- Given VAULT (empty text), when the application requests a secret, then the proxy reads from the environment.
-- Given a secret, when the application uses it, then it never writes, creates, generates, rotates, or stores it.
+The application shall read each secret through the maya-auth credential store with the configured vault and socket.
+The application shall not write, create, generate, rotate, or store a secret.
 
 #### REQ-029 — Secret handling
 
@@ -190,9 +187,9 @@ The worker shall enforce configured concurrency, size, retry, timeout, and stora
 
 The application shall provide local status, retry, pause, reindex, backup, and diagnostic commands.
 
-#### REQ-044 — Dummy configuration
+#### REQ-044 — Placeholder values
 
-The application shall reject required dummy values before it enables the production functions that use them.
+The application shall reject unresolved required placeholder values before it enables the production functions that use them.
 
 ## User interface
 
@@ -219,4 +216,4 @@ The application shall reject required dummy values before it enables the product
 
 | Name | Default | Unit | Configuration key | Meaning |
 | --- | --- | --- | --- | --- |
-| VAULT | Empty text | — | credentials.vault | A configured name selects the vault. Empty text selects the environment. |
+| — | — | — | — | — |
