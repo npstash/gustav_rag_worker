@@ -143,7 +143,7 @@ The deployment shall use one application image for the worker, RAG, MCP, and bac
 
 #### REQ-033 — Compose deployment
 
-The deployment shall build application repositories and pull dependency images through one Compose file.
+The deployment shall pull the released application image and the dependency images through one Compose file.
 
 #### REQ-034 — Configurable storage
 

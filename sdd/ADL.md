@@ -40,3 +40,7 @@
 - 20261211-01 Nestor 7f681c78be95 Read each secret through the credential store of maya-auth: one store for each process at credentials.socket, and one preload of the secrets of its command at the start.
 - 20261211-02 Nestor 7f681c78be95 Configure secrets as credentials.vault, credentials.socket and a map of logical secret names to system, key and environment variable.
 - 20261211-03 Nestor 7f681c78be95 Remove the secrets proxy and the dependency lookup; the worker and its tests read no other repository.
+- 20261216-01 Nestor fbe52b062e37 Deploy a released application image and its deploy bundle; the target host builds no image.
+- 20261216-02 Nestor fbe52b062e37 Run the roles of the application image as the service user of the host, or as the user that runs prepare.sh, with HOME as a tmpfs and the configuration in the XDG folder of that user.
+- 20261216-03 Nestor fbe52b062e37 Use maya-auth 0.0.5 and a credential daemon with its socket protocol.
+- 20261216-04 Nestor fbe52b062e37 Reach the audio service through the gateway of the default Docker bridge, on which the audio service also listens.

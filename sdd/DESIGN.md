@@ -264,7 +264,8 @@ An `invalid_grant` response blocks the account without repeated refresh attempts
 
 The adapter sends multipart `POST /v1/audio/transcriptions` to AUDIO_URL (HTTP through the Docker host gateway, port 38445).
 It requests `response_format=verbose_json` within AUDIO_TIMEOUT (14400 s).
-The local service profile adds `speakers=diarize` and `preferences=background,quality`.
+The local service requires `model`: AUDIO_MODEL (`default`), the ID of one of its configurations or an alias.
+The local service profile adds `speakers=diarize` and `priority=false`.
 Generic OpenAI compatibility does not guarantee these extensions.
 The adapter reads dialogue, speaker status, segment times, and warnings.
 It verifies the upload limit, timestamp fields, and actual speaker turns with a known fixture.
@@ -287,9 +288,11 @@ ALLOW_INCOMPLETE_DIARIZATION (`false`) controls incomplete publication with the 
 The default summary route selects the dedicated local-only OpenCode agent BROKER_AGENT.
 BROKER_URL (HTTPS through the Docker host gateway, port 38443) serves the session API and event stream with Basic authentication.
 The adapter creates an isolated session through `/agents/{agent}/sessions`.
+The request names the client BROKER_CLIENT (`gustaw_rag_worker`), the user BROKER_USER, and a new chat with BROKER_WORKSPACE (`gustaw_rag_worker`), BROKER_MODEL, and `force` `true`, which makes a missing workspace folder. Its tool policy allows no tool.
 It connects the event stream before it submits the command to `/commands`.
-It saves session and command IDs and stores the validated final result before deleting the session.
-The broker deduplicates only its last command.
+It saves session, chat, and command IDs and stores the validated final result.
+Then it deletes the session, and after that each chat of the session.
+The broker deduplicates only the last command of a session.
 
 The adapter checks session state and results after ambiguous delivery.
 
@@ -522,8 +525,8 @@ Character offsets refer to one immutable extracted version.
 
 ### 8.4 Configuration and secrets
 
-The application reads the read-only JSON configuration at `/run/config/config.json`.
-Private deployment configuration belongs in the project's ignored `.local_assets/deployment/` directory.
+The application reads the read-only JSON configuration `config.json` in the configuration folder (section 9.2).
+The deployment project of the host holds the configuration of that host.
 The non-secret configuration describes endpoints, accounts, model labels, paths, tables, and secret references. Public Google APIs use their published endpoints.
 The validator rejects unknown fields, duplicate identities, unsafe paths, and required placeholder values before it reads secrets.
 
@@ -538,6 +541,7 @@ Missing TLS or authentication prevents the MCP listener from starting.
 The configuration requires a nonempty vault name in `credentials.vault` and an absolute Unix socket path in `credentials.socket`.
 Each logical name in `credentials.secrets` maps to a nonempty `system`, `key`, and `env`.
 These fields identify the system, the key within that system, and the environment variable.
+The name of each environment variable starts with `GUSTAW_RAG_WORKER_`, also for a secret and for Compose.
 Each key has its own logical name. Source and model configuration refer to those names.
 The configuration holds no secret values.
 
@@ -576,7 +580,7 @@ A transaction reserves a request before the router calls the provider.
 
 The broker model adapter owns session and result records on the primary disk.
 Their shared key hashes the broker endpoint, workspace, client, model, instruction, and evidence.
-A session record contains the broker endpoint, session ID, and command ID.
+A session record contains the broker endpoint, session ID, command ID, and the ID of each chat of the session.
 A result record contains the validated summary for that request.
 A lock for each key protects both records.
 
@@ -588,12 +592,14 @@ A lock for each key protects both records.
 
 The deployment requires Ubuntu Server and Docker Compose.
 **MISSING:** The target hardware, including CPU, memory, and disk capacities. [#1](https://github.com/npstash/gustaw_rag_worker/issues/1)
-Compose builds the common application image from a Git context at an immutable project commit.
-Git contexts supply build inputs without maintaining a clone on the target host.
-BuildKit secrets or SSH forwarding provide private repository access.
-Build arguments, repository URLs, image layers, Compose interpolation, and command arguments carry no secrets.
+The tag `gustaw_rag_worker-vX.Y.Z` runs the release workflow.
+The workflow publishes the common application image `ghcr.io/npstash/gustaw_rag_worker:X.Y.Z`.
+It also publishes the deploy bundle `gustaw_rag_worker-deploy-X.Y.Z.tar.gz` with `SHA256SUMS`.
+The bundle holds `prepare.sh` and `compose.yaml` with the image of its version. The target host builds no image and needs no clone.
+`deploy.sh` of the deployment project checks the bundle and runs `prepare.sh`. Then it starts the containers with Compose.
+Build arguments, image layers, Compose interpolation, and command arguments carry no secrets.
 
-Compose pulls the PostgreSQL image with pgvector. External source and model services remain separate.
+Compose pulls the application image and the PostgreSQL image with pgvector. External source and model services remain separate.
 The application, backup, maintenance, and recovery roles use the same application image.
 The maintenance role runs once and has no published port.
 
@@ -612,9 +618,12 @@ The maintenance role runs once and has no published port.
 
 The release lock records source and dependency commits, image digests, and package versions.
 It records SDK compatibility, Borg release series, and PostgreSQL client and server compatibility.
-The image installs the pinned maya-auth 0.0.4 wheel. The project needs no checkout of a credential library or vault.
+The image installs the pinned maya-auth 0.0.5 wheel. The project needs no checkout of a credential library or vault.
 A role can use the credential daemon through its configured Unix socket.
-For environment inputs, each role receives only its own secret variables in a private file with mode 600.
+The daemon must use the socket protocol of maya-auth 0.0.5: the result of `secrets.get` has `url`, `authority_info`, and `secrets`.
+The containers of these roles mount `/run/gustaw`, the folder of the socket, read-only. They mount no vault.
+A grant applies to the Compose project. Thus each role that mounts the socket can request each secret of the granted vault.
+For environment inputs, each role receives only its own secret variables in a private file. The mode is 600, or 640 with the owner and the group of the service user, if the host sets one.
 
 The operator supplies the database bootstrap password through a file on the target host's tmpfs.
 The operator creates database roles DB_APP_USER (`rag_app`) and DB_BACKUP_USER (`rag_backup`) and their passwords.
@@ -630,7 +639,12 @@ Borg receives its passphrase through a protected file descriptor. Borg arguments
 
 PRIMARY_ROOT (`/srv/rag-data`) and BACKUP_ROOT (`/srv/rag-backup`) use separate physical disks with filesystem UUIDs.
 Linux filesystems provide permissions and atomic rename.
-The application runs as APPLICATION_UID (10001 UID/GID). The application, database, and backup directories have separate owners. RECORDINGS_ROOT (`/srv/phone-recordings`) mounts read-only.
+The roles of the application image run as `HOST_UID:HOST_GID`, and never as root.
+`prepare.sh` writes these values into `.env`: the service user of the host, if the host sets one, else the user that runs `prepare.sh`.
+The container mounts separate the application data from the backup data. The database directory has a separate owner.
+`HOME` is a tmpfs at `/home/gustaw_rag_worker`.
+The configuration folder `${HOST_CONFIG_HOME}/gustaw_rag_worker` mounts read-only at `.config/gustaw_rag_worker` below `HOME`.
+RECORDINGS_ROOT (`/srv/phone-recordings`) mounts read-only.
 The primary disk stores the database, artifacts, backup staging, and request counters.
 A measured capacity shortfall permits relocation of database storage with a fresh backup and restore check.
 
@@ -664,6 +678,7 @@ The application has outbound access to Google and permitted model services.
 Containers require no host network, privileged mode, or Docker socket.
 
 A container cannot use its own loopback or a host gateway to reach a host-loopback-only audio service.
+Thus the audio service must also listen on the gateway address of the default Docker bridge. Its host configuration must add this address.
 The default bridge URLs map the container gateway alias to the target host.
 A containerized dependency can join a private network.
 A native dependency can use a dedicated bridge address restricted to the application subnet.
@@ -754,9 +769,9 @@ The [STP](STP.md) defines manual procedures.
 - **MISSING:** Model IDs, digests, context limits, embedding dimensions, and verified vision capabilities. [#4](https://github.com/npstash/gustaw_rag_worker/issues/4)
 - **MISSING:** Deployed broker and OpenCode API versions and verified session tool isolation. [#5](https://github.com/npstash/gustaw_rag_worker/issues/5)
 - **MISSING:** Dedicated broker authorization or an accepted operational trust boundary. [#6](https://github.com/npstash/gustaw_rag_worker/issues/6)
-- **MISSING:** Build repository, immutable commits, image digests, and certificate identity. [#7](https://github.com/npstash/gustaw_rag_worker/issues/7)
+- **MISSING:** Separate credentials of the application role and the backup role. [#24](https://github.com/npstash/gustaw_rag_worker/issues/24)
+- **MISSING:** Image digests and certificate identity. [#7](https://github.com/npstash/gustaw_rag_worker/issues/7)
 - **MISSING:** Credential mappings, disk UUIDs, and independent recovery material. [#8](https://github.com/npstash/gustaw_rag_worker/issues/8)
-- **MISSING:** Container layout for the provisioning user, a tmpfs home, XDG mounts, and a read-only credential daemon socket mount. [#9](https://github.com/npstash/gustaw_rag_worker/issues/9)
 - **MISSING:** Role-specific file mounts for secrets supplied by file, including the TLS key. [#10](https://github.com/npstash/gustaw_rag_worker/issues/10)
 
 ## 12. Default values
@@ -829,12 +844,17 @@ The endpoint rows below describe the address roles without deployment host names
 | SUMMARY_OUTPUT_TOKENS | 512 | tokens | models.summary_output_tokens | Summary output bound |
 | BROKER_URL | HTTPS through the Docker host gateway, port 38443 | URL | models.broker.base_url | Local broker through the host bridge |
 | BROKER_AGENT | — | name | models.broker.agent | Dedicated tool-disabled profile |
+| BROKER_CLIENT | gustaw_rag_worker | client ID | models.broker.client_id | Client at the broker |
+| BROKER_USER | — | user ID | models.broker.user | User of the chats at the broker |
+| BROKER_WORKSPACE | gustaw_rag_worker | name | models.broker.workspace | Workspace of the chats |
+| BROKER_MODEL | — | model ID | models.broker.model | Summary model of the agent |
 | OPENCODE_URL | HTTP through the Docker host gateway, port 4096 | URL | models.opencode.base_url | Optional direct adapter |
 | LM_STUDIO_URL | — | URL | models.lm_studio.base_url | Configured local-network model server |
 | OLLAMA_URL | HTTP through the Docker host gateway, port 11434 | URL | models.ollama.base_url | Local embeddings and optional text model |
 | EMBEDDING_MODEL | embeddinggemma | model ID | models.ollama.embedding_model | Candidate; validate availability and quality |
 | EMBEDDING_DIMENSIONS | 768 | dimensions | models.ollama.embedding_dimensions | Candidate profile; reject runtime mismatch |
 | AUDIO_URL | HTTP through the Docker host gateway, port 38445 | URL | audio.base_url | Local transcription endpoint |
+| AUDIO_MODEL | default | configuration ID or alias | audio.model | Speech model of the audio service |
 | AUDIO_PART_BYTES | 24000000 | bytes | audio.part_max_bytes | Conservative encoded upload bound |
 | AUDIO_OVERLAP | 2 | s | audio.overlap_seconds | Cross-part timestamp overlap |
 | ALLOW_INCOMPLETE_DIARIZATION | false | boolean | audio.allow_incomplete_diarization | Keep complete-audio requirement strict |
@@ -847,7 +867,6 @@ The endpoint rows below describe the address roles without deployment host names
 | BACKUP_CHECK_INTERVAL | 7 | days | backup.check_interval_days | Archive and repository check interval |
 | RESTORE_DRILL_INTERVAL | 30 | days | backup.restore_drill_days | Isolated restore drill interval |
 | ARCHIVE_PREFIX | gustaw_rag_worker- | prefix | backup.archive_prefix | Dedicated retention selection |
-| APPLICATION_UID | 10001 | UID/GID | compose.services.app.user | Non-root application identity |
 | APP_HEALTH_INTERVAL | 30 | s | compose.services.app.healthcheck.interval | Application health interval |
 | HEALTH_TIMEOUT | 5 | s | compose.services.*.healthcheck.timeout | Health command timeout |
 | APP_HEALTH_RETRIES | 3 | attempts | compose.services.app.healthcheck.retries | Application health failure threshold |
