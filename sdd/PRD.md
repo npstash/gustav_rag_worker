@@ -37,7 +37,7 @@
 - Secret access through the credential store of maya-auth.
 - One application image and a separate PostgreSQL container on the target host.
 - **MISSING:** Confirmation that the target host runs Ubuntu Server and supports Docker. [#21](https://github.com/npstash/gustaw_rag_worker/issues/21)
-- Compose builds and deployment, operator instructions, monitoring, and encrypted Borg backups.
+- Image releases, Compose deployment, operator instructions, monitoring, and encrypted Borg backups.
 
 ### Out of scope (non-goals)
 
