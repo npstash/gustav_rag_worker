@@ -264,7 +264,7 @@ An `invalid_grant` response blocks the account without repeated refresh attempts
 
 The adapter sends multipart `POST /v1/audio/transcriptions` to AUDIO_URL (HTTP through the Docker host gateway, port 38445).
 It requests `response_format=verbose_json` within AUDIO_TIMEOUT (14400 s).
-The local service requires `model`, the ID of one of its configurations or an alias.
+The local service requires `model`: AUDIO_MODEL (`default`), the ID of one of its configurations or an alias.
 The local service profile adds `speakers=diarize` and `priority=false`.
 Generic OpenAI compatibility does not guarantee these extensions.
 The adapter reads dialogue, speaker status, segment times, and warnings.
@@ -288,7 +288,7 @@ ALLOW_INCOMPLETE_DIARIZATION (`false`) controls incomplete publication with the 
 The default summary route selects the dedicated local-only OpenCode agent BROKER_AGENT.
 BROKER_URL (HTTPS through the Docker host gateway, port 38443) serves the session API and event stream with Basic authentication.
 The adapter creates an isolated session through `/agents/{agent}/sessions`.
-The request names the client, the user and a new chat with its workspace and model. Its tool policy allows no tool.
+The request names the client BROKER_CLIENT (`gustaw_rag_worker`), the user BROKER_USER, and a new chat with BROKER_WORKSPACE (`gustaw_rag_worker`) and BROKER_MODEL. Its tool policy allows no tool.
 It connects the event stream before it submits the command to `/commands`.
 It saves session and command IDs and stores the validated final result before deleting the session and its chat.
 The broker deduplicates only the last command of a session.
@@ -841,12 +841,17 @@ The endpoint rows below describe the address roles without deployment host names
 | SUMMARY_OUTPUT_TOKENS | 512 | tokens | models.summary_output_tokens | Summary output bound |
 | BROKER_URL | HTTPS through the Docker host gateway, port 38443 | URL | models.broker.base_url | Local broker through the host bridge |
 | BROKER_AGENT | — | name | models.broker.agent | Dedicated tool-disabled profile |
+| BROKER_CLIENT | gustaw_rag_worker | client ID | models.broker.client_id | Client at the broker |
+| BROKER_USER | — | user ID | models.broker.user | User of the chats at the broker |
+| BROKER_WORKSPACE | gustaw_rag_worker | name | models.broker.workspace | Workspace of the chats |
+| BROKER_MODEL | — | model ID | models.broker.model | Summary model of the agent |
 | OPENCODE_URL | HTTP through the Docker host gateway, port 4096 | URL | models.opencode.base_url | Optional direct adapter |
 | LM_STUDIO_URL | — | URL | models.lm_studio.base_url | Configured local-network model server |
 | OLLAMA_URL | HTTP through the Docker host gateway, port 11434 | URL | models.ollama.base_url | Local embeddings and optional text model |
 | EMBEDDING_MODEL | embeddinggemma | model ID | models.ollama.embedding_model | Candidate; validate availability and quality |
 | EMBEDDING_DIMENSIONS | 768 | dimensions | models.ollama.embedding_dimensions | Candidate profile; reject runtime mismatch |
 | AUDIO_URL | HTTP through the Docker host gateway, port 38445 | URL | audio.base_url | Local transcription endpoint |
+| AUDIO_MODEL | default | configuration ID or alias | audio.model | Speech model of the audio service |
 | AUDIO_PART_BYTES | 24000000 | bytes | audio.part_max_bytes | Conservative encoded upload bound |
 | AUDIO_OVERLAP | 2 | s | audio.overlap_seconds | Cross-part timestamp overlap |
 | ALLOW_INCOMPLETE_DIARIZATION | false | boolean | audio.allow_incomplete_diarization | Keep complete-audio requirement strict |
