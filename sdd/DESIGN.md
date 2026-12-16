@@ -288,9 +288,10 @@ ALLOW_INCOMPLETE_DIARIZATION (`false`) controls incomplete publication with the 
 The default summary route selects the dedicated local-only OpenCode agent BROKER_AGENT.
 BROKER_URL (HTTPS through the Docker host gateway, port 38443) serves the session API and event stream with Basic authentication.
 The adapter creates an isolated session through `/agents/{agent}/sessions`.
-The request names the client BROKER_CLIENT (`gustaw_rag_worker`), the user BROKER_USER, and a new chat with BROKER_WORKSPACE (`gustaw_rag_worker`) and BROKER_MODEL. Its tool policy allows no tool.
+The request names the client BROKER_CLIENT (`gustaw_rag_worker`), the user BROKER_USER, and a new chat with BROKER_WORKSPACE (`gustaw_rag_worker`), BROKER_MODEL, and `force` `true`, which makes a missing workspace folder. Its tool policy allows no tool.
 It connects the event stream before it submits the command to `/commands`.
-It saves session and command IDs and stores the validated final result before deleting the session and its chat.
+It saves session, chat, and command IDs and stores the validated final result.
+Then it deletes the session, and after that each chat of the session.
 The broker deduplicates only the last command of a session.
 
 The adapter checks session state and results after ambiguous delivery.
@@ -579,7 +580,7 @@ A transaction reserves a request before the router calls the provider.
 
 The broker model adapter owns session and result records on the primary disk.
 Their shared key hashes the broker endpoint, workspace, client, model, instruction, and evidence.
-A session record contains the broker endpoint, session ID, and command ID.
+A session record contains the broker endpoint, session ID, command ID, and the ID of each chat of the session.
 A result record contains the validated summary for that request.
 A lock for each key protects both records.
 
@@ -621,7 +622,8 @@ The image installs the pinned maya-auth 0.0.5 wheel. The project needs no checko
 A role can use the credential daemon through its configured Unix socket.
 The daemon must use the socket protocol of maya-auth 0.0.5: the result of `secrets.get` has `url`, `authority_info`, and `secrets`.
 The containers of these roles mount `/run/gustaw`, the folder of the socket, read-only. They mount no vault.
-For environment inputs, each role receives only its own secret variables in a private file with mode 600.
+A grant applies to the Compose project. Thus each role that mounts the socket can request each secret of the granted vault.
+For environment inputs, each role receives only its own secret variables in a private file. The mode is 600, or 640 with the owner and the group of the service user, if the host sets one.
 
 The operator supplies the database bootstrap password through a file on the target host's tmpfs.
 The operator creates database roles DB_APP_USER (`rag_app`) and DB_BACKUP_USER (`rag_backup`) and their passwords.
@@ -676,7 +678,7 @@ The application has outbound access to Google and permitted model services.
 Containers require no host network, privileged mode, or Docker socket.
 
 A container cannot use its own loopback or a host gateway to reach a host-loopback-only audio service.
-Thus the audio service of the target host also listens on the gateway address of the default Docker bridge. Its host configuration adds this address.
+Thus the audio service must also listen on the gateway address of the default Docker bridge. Its host configuration must add this address.
 The default bridge URLs map the container gateway alias to the target host.
 A containerized dependency can join a private network.
 A native dependency can use a dedicated bridge address restricted to the application subnet.
@@ -767,6 +769,7 @@ The [STP](STP.md) defines manual procedures.
 - **MISSING:** Model IDs, digests, context limits, embedding dimensions, and verified vision capabilities. [#4](https://github.com/npstash/gustaw_rag_worker/issues/4)
 - **MISSING:** Deployed broker and OpenCode API versions and verified session tool isolation. [#5](https://github.com/npstash/gustaw_rag_worker/issues/5)
 - **MISSING:** Dedicated broker authorization or an accepted operational trust boundary. [#6](https://github.com/npstash/gustaw_rag_worker/issues/6)
+- **MISSING:** Separate credentials of the application role and the backup role. [#24](https://github.com/npstash/gustaw_rag_worker/issues/24)
 - **MISSING:** Image digests and certificate identity. [#7](https://github.com/npstash/gustaw_rag_worker/issues/7)
 - **MISSING:** Credential mappings, disk UUIDs, and independent recovery material. [#8](https://github.com/npstash/gustaw_rag_worker/issues/8)
 - **MISSING:** Role-specific file mounts for secrets supplied by file, including the TLS key. [#10](https://github.com/npstash/gustaw_rag_worker/issues/10)
