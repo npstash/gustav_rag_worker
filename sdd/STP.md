@@ -1,4 +1,4 @@
-# Software Test Plan (STP) — gustaw_rag_worker
+# Software Test Plan (STP) — gustav_rag_worker
 
 ## 1. Unit tests
 

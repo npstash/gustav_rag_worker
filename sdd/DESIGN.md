@@ -1,4 +1,4 @@
-# Design — gustaw_rag_worker
+# Design — gustav_rag_worker
 
 ## 1. Overview
 
@@ -24,7 +24,7 @@ flowchart LR
     O[Operator] -->|local administration, container CLI| R
     A[Authorized agent] -->|retrieve evidence, MCP over HTTPS| R
     subgraph S[Project boundary]
-        R[gustaw_rag_worker]
+        R[gustav_rag_worker]
     end
     R -->|read secrets, Unix socket| K[Credential daemon]
     R -->|read recordings, filesystem| F[(Recording store)]
@@ -42,7 +42,7 @@ flowchart LR
 
 - **Operator:** Manages external services and grants source access.
 - **Authorized agent:** Retrieves evidence and original source references.
-- **gustaw_rag_worker:** Imports source data and serves authorized retrieval requests.
+- **gustav_rag_worker:** Imports source data and serves authorized retrieval requests.
 - **Credential daemon:** Supplies authorized secrets from the configured vault.
 - **Recording store:** Supplies local recording files.
 - **Nextcloud AIO:** Supplies photos through WebDAV.
@@ -185,7 +185,7 @@ The CLI provides redacted status, diagnostics, retry, pause, reindex, backup, re
 It validates configuration offline and returns its fingerprint.
 The operator can request one discovery and processing cycle or continuous service.
 Destructive restore and purge operations require local confirmation.
-A local administrator restricts existing database roles and creates DB_SCHEMA (`rag`) in DB_NAME (`gustaw_rag_worker`). Migration sets no password.
+A local administrator restricts existing database roles and creates DB_SCHEMA (`rag`) in DB_NAME (`gustav_rag_worker`). Migration sets no password.
 
 Principal registration requires a supplied token and explicit grants for registered sources.
 It rejects tokens shorter than MCP_TOKEN_MIN_CHARACTERS (43 characters) and stores only a SHA-256 digest.
@@ -288,7 +288,7 @@ ALLOW_INCOMPLETE_DIARIZATION (`false`) controls incomplete publication with the 
 The default summary route selects the dedicated local-only OpenCode agent BROKER_AGENT.
 BROKER_URL (HTTPS through the Docker host gateway, port 38443) serves the session API and event stream with Basic authentication.
 The adapter creates an isolated session through `/agents/{agent}/sessions`.
-The request names the client BROKER_CLIENT (`gustaw_rag_worker`), the user BROKER_USER, and a new chat with BROKER_WORKSPACE (`gustaw_rag_worker`), BROKER_MODEL, and `force` `true`, which makes a missing workspace folder. Its tool policy allows no tool.
+The request names the client BROKER_CLIENT (`gustav_rag_worker`), the user BROKER_USER, and a new chat with BROKER_WORKSPACE (`gustav_rag_worker`), BROKER_MODEL, and `force` `true`, which makes a missing workspace folder. Its tool policy allows no tool.
 It connects the event stream before it submits the command to `/commands`.
 It saves session, chat, and command IDs and stores the validated final result.
 Then it deletes the session, and after that each chat of the session.
@@ -541,7 +541,7 @@ Missing TLS or authentication prevents the MCP listener from starting.
 The configuration requires a nonempty vault name in `credentials.vault` and an absolute Unix socket path in `credentials.socket`.
 Each logical name in `credentials.secrets` maps to a nonempty `system`, `key`, and `env`.
 These fields identify the system, the key within that system, and the environment variable.
-The name of each environment variable starts with `GUSTAW_RAG_WORKER_`, also for a secret and for Compose.
+The name of each environment variable starts with `GUSTAV_RAG_WORKER_`, also for a secret and for Compose.
 Each key has its own logical name. Source and model configuration refer to those names.
 The configuration holds no secret values.
 
@@ -591,10 +591,10 @@ A lock for each key protects both records.
 ### 9.1 Target environment and images
 
 The deployment requires Ubuntu Server and Docker Compose.
-**MISSING:** The target hardware, including CPU, memory, and disk capacities. [#1](https://github.com/npstash/gustaw_rag_worker/issues/1)
-The tag `gustaw_rag_worker-vX.Y.Z` runs the release workflow.
-The workflow publishes the common application image `ghcr.io/npstash/gustaw_rag_worker:X.Y.Z`.
-It also publishes the deploy bundle `gustaw_rag_worker-deploy-X.Y.Z.tar.gz` with `SHA256SUMS`.
+**MISSING:** The target hardware, including CPU, memory, and disk capacities. [#1](https://github.com/npstash/gustav_rag_worker/issues/1)
+The tag `gustav_rag_worker-vX.Y.Z` runs the release workflow.
+The workflow publishes the common application image `ghcr.io/npstash/gustav_rag_worker:X.Y.Z`.
+It also publishes the deploy bundle `gustav_rag_worker-deploy-X.Y.Z.tar.gz` with `SHA256SUMS`.
 The bundle holds `prepare.sh` and `compose.yaml` with the image of its version. The target host builds no image and needs no clone.
 `deploy.sh` of the deployment project checks the bundle and runs `prepare.sh`. Then it starts the containers with Compose.
 Build arguments, image layers, Compose interpolation, and command arguments carry no secrets.
@@ -621,7 +621,7 @@ It records SDK compatibility, Borg release series, and PostgreSQL client and ser
 The image installs the pinned maya-auth 0.0.5 wheel. The project needs no checkout of a credential library or vault.
 A role can use the credential daemon through its configured Unix socket.
 The daemon must use the socket protocol of maya-auth 0.0.5: the result of `secrets.get` has `url`, `authority_info`, and `secrets`.
-The containers of these roles mount `/run/gustaw`, the folder of the socket, read-only. They mount no vault.
+The containers of these roles mount `/run/gustav`, the folder of the socket, read-only. They mount no vault.
 A grant applies to the Compose project. Thus each role that mounts the socket can request each secret of the granted vault.
 For environment inputs, each role receives only its own secret variables in a private file. The mode is 600, or 640 with the owner and the group of the service user, if the host sets one.
 
@@ -642,8 +642,8 @@ Linux filesystems provide permissions and atomic rename.
 The roles of the application image run as `HOST_UID:HOST_GID`, and never as root.
 `prepare.sh` writes these values into `.env`: the service user of the host, if the host sets one, else the user that runs `prepare.sh`.
 The container mounts separate the application data from the backup data. The database directory has a separate owner.
-`HOME` is a tmpfs at `/home/gustaw_rag_worker`.
-The configuration folder `${HOST_CONFIG_HOME}/gustaw_rag_worker` mounts read-only at `.config/gustaw_rag_worker` below `HOME`.
+`HOME` is a tmpfs at `/home/gustav_rag_worker`.
+The configuration folder `${HOST_CONFIG_HOME}/gustav_rag_worker` mounts read-only at `.config/gustav_rag_worker` below `HOME`.
 RECORDINGS_ROOT (`/srv/phone-recordings`) mounts read-only.
 The primary disk stores the database, artifacts, backup staging, and request counters.
 A measured capacity shortfall permits relocation of database storage with a fresh backup and restore check.
@@ -690,7 +690,7 @@ Google, broker, and Nextcloud connections verify certificates with the configure
 
 ### 9.3 Backup and restore
 
-The backup role owns the encrypted BORG_REPOSITORY (`/backup/borg/gustaw_rag_worker`) on the backup disk.
+The backup role owns the encrypted BORG_REPOSITORY (`/backup/borg/gustav_rag_worker`) on the backup disk.
 The repository uses BORG_ENCRYPTION (`repokey-blake2`) with a pinned stable Borg release.
 It shares neither the Nextcloud backup repository nor its key.
 The backup contains imported captures, derived evidence, relational state, queues, profiles, and redacted audit records within AUDIT_RETENTION (30 days).
@@ -717,7 +717,7 @@ Cleanup of expired pins requires a verified orphan check.
 The operator can inspect staging and pins after a coordinator failure.
 
 BACKUP_INTERVAL (86400 s) controls the schedule, with catch-up after a missed interval.
-Retention applies only to ARCHIVE_PREFIX (`gustaw_rag_worker-`).
+Retention applies only to ARCHIVE_PREFIX (`gustav_rag_worker-`).
 KEEP_DAILY (7 archives), KEEP_WEEKLY (4 archives), and KEEP_MONTHLY (6 archives) select retention buckets.
 Borg prunes only after archive verification. Compaction follows a successful prune.
 
@@ -763,16 +763,16 @@ The [STP](STP.md) defines manual procedures.
 
 ## 11. Open issues
 
-- **MISSING:** Installed hardware, memory, CPU allocation, disk sizes, and storage throughput on the target host. [#1](https://github.com/npstash/gustaw_rag_worker/issues/1)
-- **MISSING:** Source roots, account list, photo folders, Google project identifiers, and consent configuration. [#2](https://github.com/npstash/gustaw_rag_worker/issues/2)
-- **MISSING:** A verified diarization backend and its long-recording capabilities. [#3](https://github.com/npstash/gustaw_rag_worker/issues/3)
-- **MISSING:** Model IDs, digests, context limits, embedding dimensions, and verified vision capabilities. [#4](https://github.com/npstash/gustaw_rag_worker/issues/4)
-- **MISSING:** Deployed broker and OpenCode API versions and verified session tool isolation. [#5](https://github.com/npstash/gustaw_rag_worker/issues/5)
-- **MISSING:** Dedicated broker authorization or an accepted operational trust boundary. [#6](https://github.com/npstash/gustaw_rag_worker/issues/6)
-- **MISSING:** Separate credentials of the application role and the backup role. [#24](https://github.com/npstash/gustaw_rag_worker/issues/24)
-- **MISSING:** Image digests and certificate identity. [#7](https://github.com/npstash/gustaw_rag_worker/issues/7)
-- **MISSING:** Credential mappings, disk UUIDs, and independent recovery material. [#8](https://github.com/npstash/gustaw_rag_worker/issues/8)
-- **MISSING:** Role-specific file mounts for secrets supplied by file, including the TLS key. [#10](https://github.com/npstash/gustaw_rag_worker/issues/10)
+- **MISSING:** Installed hardware, memory, CPU allocation, disk sizes, and storage throughput on the target host. [#1](https://github.com/npstash/gustav_rag_worker/issues/1)
+- **MISSING:** Source roots, account list, photo folders, Google project identifiers, and consent configuration. [#2](https://github.com/npstash/gustav_rag_worker/issues/2)
+- **MISSING:** A verified diarization backend and its long-recording capabilities. [#3](https://github.com/npstash/gustav_rag_worker/issues/3)
+- **MISSING:** Model IDs, digests, context limits, embedding dimensions, and verified vision capabilities. [#4](https://github.com/npstash/gustav_rag_worker/issues/4)
+- **MISSING:** Deployed broker and OpenCode API versions and verified session tool isolation. [#5](https://github.com/npstash/gustav_rag_worker/issues/5)
+- **MISSING:** Dedicated broker authorization or an accepted operational trust boundary. [#6](https://github.com/npstash/gustav_rag_worker/issues/6)
+- **MISSING:** Separate credentials of the application role and the backup role. [#24](https://github.com/npstash/gustav_rag_worker/issues/24)
+- **MISSING:** Image digests and certificate identity. [#7](https://github.com/npstash/gustav_rag_worker/issues/7)
+- **MISSING:** Credential mappings, disk UUIDs, and independent recovery material. [#8](https://github.com/npstash/gustav_rag_worker/issues/8)
+- **MISSING:** Role-specific file mounts for secrets supplied by file, including the TLS key. [#10](https://github.com/npstash/gustav_rag_worker/issues/10)
 
 ## 12. Default values
 
@@ -782,7 +782,7 @@ The endpoint rows below describe the address roles without deployment host names
 | Name | Default | Unit | Configuration key | Meaning |
 | --- | --- | --- | --- | --- |
 | CONFIG_SCHEMA | 1 | version | schema_version | Initial configuration contract |
-| SYSTEM_NAME | gustaw_rag_worker | name | system_name | Project identity |
+| SYSTEM_NAME | gustav_rag_worker | name | system_name | Project identity |
 | LAN_BIND_IP | 192.0.2.15 | IPv4 address | deployment.lan_ip | Documentation-only host address |
 | LAN_ALLOWED_CIDR | — | CIDR | deployment.lan_cidr | Configured LAN client network |
 | MCP_PORT | 8443 | TCP port | mcp.port | Sole published application port |
@@ -798,7 +798,7 @@ The endpoint rows below describe the address roles without deployment host names
 | MIN_FREE_BYTES | 10737418240 | bytes | storage.minimum_free_bytes | Stop new fetches below this reserve |
 | DB_HOST | Compose service `db` | Docker DNS name | database.host | Private database endpoint |
 | DB_PORT | 5432 | TCP port | database.port | Private database socket |
-| DB_NAME | gustaw_rag_worker | identifier | database.name | Database |
+| DB_NAME | gustav_rag_worker | identifier | database.name | Database |
 | DB_SCHEMA | rag | identifier | database.schema | Application schema |
 | DB_APP_USER | rag_app | identifier | database.app_user | Restricted application role |
 | DB_BACKUP_USER | rag_backup | identifier | database.backup_user | Snapshot and coordination role |
@@ -844,9 +844,9 @@ The endpoint rows below describe the address roles without deployment host names
 | SUMMARY_OUTPUT_TOKENS | 512 | tokens | models.summary_output_tokens | Summary output bound |
 | BROKER_URL | HTTPS through the Docker host gateway, port 38443 | URL | models.broker.base_url | Local broker through the host bridge |
 | BROKER_AGENT | — | name | models.broker.agent | Dedicated tool-disabled profile |
-| BROKER_CLIENT | gustaw_rag_worker | client ID | models.broker.client_id | Client at the broker |
+| BROKER_CLIENT | gustav_rag_worker | client ID | models.broker.client_id | Client at the broker |
 | BROKER_USER | — | user ID | models.broker.user | User of the chats at the broker |
-| BROKER_WORKSPACE | gustaw_rag_worker | name | models.broker.workspace | Workspace of the chats |
+| BROKER_WORKSPACE | gustav_rag_worker | name | models.broker.workspace | Workspace of the chats |
 | BROKER_MODEL | — | model ID | models.broker.model | Summary model of the agent |
 | OPENCODE_URL | HTTP through the Docker host gateway, port 4096 | URL | models.opencode.base_url | Optional direct adapter |
 | LM_STUDIO_URL | — | URL | models.lm_studio.base_url | Configured local-network model server |
@@ -859,14 +859,14 @@ The endpoint rows below describe the address roles without deployment host names
 | AUDIO_OVERLAP | 2 | s | audio.overlap_seconds | Cross-part timestamp overlap |
 | ALLOW_INCOMPLETE_DIARIZATION | false | boolean | audio.allow_incomplete_diarization | Keep complete-audio requirement strict |
 | NEXTCLOUD_URL | — | URL | sources.nextcloud.base_url | Configured AIO frontend |
-| BORG_REPOSITORY | /backup/borg/gustaw_rag_worker | path | backup.repository | Dedicated archive repository |
+| BORG_REPOSITORY | /backup/borg/gustav_rag_worker | path | backup.repository | Dedicated archive repository |
 | BORG_ENCRYPTION | repokey-blake2 | Borg mode | backup.encryption | Borg stable-series encrypted repository |
 | KEEP_DAILY | 7 | archives | backup.keep_daily | Daily retention buckets |
 | KEEP_WEEKLY | 4 | archives | backup.keep_weekly | Weekly retention buckets |
 | KEEP_MONTHLY | 6 | archives | backup.keep_monthly | Monthly retention buckets |
 | BACKUP_CHECK_INTERVAL | 7 | days | backup.check_interval_days | Archive and repository check interval |
 | RESTORE_DRILL_INTERVAL | 30 | days | backup.restore_drill_days | Isolated restore drill interval |
-| ARCHIVE_PREFIX | gustaw_rag_worker- | prefix | backup.archive_prefix | Dedicated retention selection |
+| ARCHIVE_PREFIX | gustav_rag_worker- | prefix | backup.archive_prefix | Dedicated retention selection |
 | APP_HEALTH_INTERVAL | 30 | s | compose.services.app.healthcheck.interval | Application health interval |
 | HEALTH_TIMEOUT | 5 | s | compose.services.*.healthcheck.timeout | Health command timeout |
 | APP_HEALTH_RETRIES | 3 | attempts | compose.services.app.healthcheck.retries | Application health failure threshold |

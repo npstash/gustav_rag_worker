@@ -1,6 +1,6 @@
-# gustaw_rag_worker
+# gustav_rag_worker
 
-A local RAG worker for Gustaw. It imports phone recordings, Nextcloud photos, Gmail messages and Google Docs.
+A local RAG worker for Gustav. It imports phone recordings, Nextcloud photos, Gmail messages and Google Docs.
 It makes transcripts, photo descriptions, summaries and searchable chunks.
 An authenticated HTTP MCP endpoint gives the evidence with references to the original resources.
 

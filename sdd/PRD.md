@@ -11,7 +11,7 @@
 - **Main users:** The operator and authorized agents on the LAN.
 - **Personas / segments:** The operator configures sources, model routes, storage, and backups. The maintainer diagnoses import failures locally.
 - **Key needs:** Agents need access to evidence from authorized collections. The operator needs permission to process each source.
-- **MISSING:** The source locations and the accounts that the operator may process. [#2](https://github.com/npstash/gustaw_rag_worker/issues/2)
+- **MISSING:** The source locations and the accounts that the operator may process. [#2](https://github.com/npstash/gustav_rag_worker/issues/2)
 
 ## 3. Success criteria (metrics)
 
@@ -36,7 +36,7 @@
 - Authenticated MCP access to authorized accounts, with original links and recording filenames.
 - Secret access through the credential store of maya-auth.
 - One application image and a separate PostgreSQL container on the target host.
-- **MISSING:** Confirmation that the target host runs Ubuntu Server and supports Docker. [#21](https://github.com/npstash/gustaw_rag_worker/issues/21)
+- **MISSING:** Confirmation that the target host runs Ubuntu Server and supports Docker. [#21](https://github.com/npstash/gustav_rag_worker/issues/21)
 - Image releases, Compose deployment, operator instructions, monitoring, and encrypted Borg backups.
 
 ### Out of scope (non-goals)
@@ -64,11 +64,11 @@ The [SRS](SRS.md) specifies source imports, extraction, retrieval, access contro
 
 | # | Story | Requirements | Link |
 | --- | --- | --- | --- |
-| US-01 | As an operator, I need to import recordings with speaker turns. | REQ-001–004, REQ-010–012 | [#11](https://github.com/npstash/gustaw_rag_worker/issues/11) |
-| US-02 | As an agent, I need to find information in photos. | REQ-005, REQ-013–014 | [#12](https://github.com/npstash/gustaw_rag_worker/issues/12) |
-| US-03 | As an agent, I need to search selected mail accounts. | REQ-006–007, REQ-015 | [#13](https://github.com/npstash/gustaw_rag_worker/issues/13) |
-| US-04 | As an agent, I need to search current Google Docs. | REQ-008–009, REQ-016 | [#14](https://github.com/npstash/gustaw_rag_worker/issues/14) |
-| US-05 | As an agent, I need reliable evidence and references to its source. | REQ-017–024 | [#15](https://github.com/npstash/gustaw_rag_worker/issues/15) |
-| US-06 | As an operator, I need to protect accounts and credentials. | REQ-025–031 | [#16](https://github.com/npstash/gustaw_rag_worker/issues/16) |
-| US-07 | As an operator, I need to recover data after a storage failure. | REQ-032–038 | [#17](https://github.com/npstash/gustaw_rag_worker/issues/17) |
-| US-08 | As an operator, I need imports to run without manual intervention. | REQ-039–044 | [#18](https://github.com/npstash/gustaw_rag_worker/issues/18) |
+| US-01 | As an operator, I need to import recordings with speaker turns. | REQ-001–004, REQ-010–012 | [#11](https://github.com/npstash/gustav_rag_worker/issues/11) |
+| US-02 | As an agent, I need to find information in photos. | REQ-005, REQ-013–014 | [#12](https://github.com/npstash/gustav_rag_worker/issues/12) |
+| US-03 | As an agent, I need to search selected mail accounts. | REQ-006–007, REQ-015 | [#13](https://github.com/npstash/gustav_rag_worker/issues/13) |
+| US-04 | As an agent, I need to search current Google Docs. | REQ-008–009, REQ-016 | [#14](https://github.com/npstash/gustav_rag_worker/issues/14) |
+| US-05 | As an agent, I need reliable evidence and references to its source. | REQ-017–024 | [#15](https://github.com/npstash/gustav_rag_worker/issues/15) |
+| US-06 | As an operator, I need to protect accounts and credentials. | REQ-025–031 | [#16](https://github.com/npstash/gustav_rag_worker/issues/16) |
+| US-07 | As an operator, I need to recover data after a storage failure. | REQ-032–038 | [#17](https://github.com/npstash/gustav_rag_worker/issues/17) |
+| US-08 | As an operator, I need imports to run without manual intervention. | REQ-039–044 | [#18](https://github.com/npstash/gustav_rag_worker/issues/18) |
