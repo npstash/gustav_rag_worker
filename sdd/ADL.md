@@ -1,3 +1,9 @@
+# Architecture Decision Log (ADL)
+
+**SDD template version:** 2
+
+## Log
+
 - 20261116-01 Nestor c68ba2c8843d Import recordings, Nextcloud photos, Gmail messages, and Google Docs into local RAG.
 - 20261116-02 Nestor c68ba2c8843d Expose authenticated HTTP MCP as the only project listener on the LAN.
 - 20261116-03 Nestor c68ba2c8843d Provide config and vault credential-provider realizations.
