@@ -606,7 +606,7 @@ Retention and backup pins govern deletion of unreferenced artifacts. Archives re
 
 ### KF-01 — Discovery
 
-- **Story, requirements or operations:** REQ-001, REQ-002, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008, REQ-040
+- **Story, requirements or operations:** S-01, S-02, S-03, S-04, S-08, REQ-001, REQ-002, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008, REQ-040
 
 ```mermaid
 sequenceDiagram
@@ -627,7 +627,7 @@ sequenceDiagram
 
 ### KF-02 — Extraction and publication
 
-- **Story, requirements or operations:** REQ-010, REQ-013, REQ-017, REQ-020, REQ-022
+- **Story, requirements or operations:** S-01, S-02, S-03, S-04, REQ-010, REQ-013, REQ-017, REQ-020, REQ-022
 
 ```mermaid
 sequenceDiagram
@@ -670,7 +670,7 @@ sequenceDiagram
 
 ### KF-03 — Jobs, extraction, and retries
 
-- **Story, requirements or operations:** REQ-018, REQ-039, REQ-041, REQ-042
+- **Story, requirements or operations:** S-08, REQ-018, REQ-039, REQ-041, REQ-042
 
 ```mermaid
 stateDiagram-v2
@@ -689,7 +689,7 @@ stateDiagram-v2
 
 ### KF-04 — Retrieval
 
-- **Story, requirements or operations:** REQ-020, REQ-021, REQ-027
+- **Story, requirements or operations:** S-05, REQ-020, REQ-021, REQ-027
 
 ```mermaid
 sequenceDiagram
@@ -1029,6 +1029,8 @@ Each phase runs even if a previous phase fails. Test output belongs in the proje
 - **DESIGN-OI-08** — [#7](https://github.com/npstash/gustav_rag_worker/issues/7): Image digests and certificate identity.
 - **DESIGN-OI-09** — [#8](https://github.com/npstash/gustav_rag_worker/issues/8): Credential mappings, disk UUIDs, and independent recovery material.
 - **DESIGN-OI-10** — [#10](https://github.com/npstash/gustav_rag_worker/issues/10): Role-specific file mounts for secrets supplied by file, including the TLS key.
+- **DESIGN-OI-11** — No key flow shows S-06. This document does not give the order of the operations for principal registration, grants and revocation.
+- **DESIGN-OI-12** — No key flow shows S-07. The recovery role is no element of sections 3 to 5, and this document does not give the restore as operations in an order.
 
 ## 11. Default values
 

@@ -51,7 +51,37 @@
 
 ## 5. User stories
 
-None.
+### S-01 — Import recordings with speaker turns
+
+As an operator, I need to import recordings with speaker turns.
+
+### S-02 — Find photographed information
+
+As an agent, I need to find information in photos.
+
+### S-03 — Search selected mail accounts
+
+As an agent, I need to search selected mail accounts.
+
+### S-04 — Search current Google Docs
+
+As an agent, I need to search current Google Docs.
+
+### S-05 — Retrieve reliable evidence
+
+As an agent, I need reliable evidence and references to its source.
+
+### S-06 — Protect accounts and credentials
+
+As an operator, I need to protect accounts and credentials.
+
+### S-07 — Recover after storage failure
+
+As an operator, I need to recover data after a storage failure.
+
+### S-08 — Operate without manual import work
+
+As an operator, I need imports to run without manual intervention.
 
 ## 6. Drivers
 
