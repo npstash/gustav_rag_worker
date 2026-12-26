@@ -2,6 +2,47 @@
 
 **SDD template version:** 2
 
+## Terms
+
+- **operator:** The person who configures the sources, the model routes, the storage and the backups. The operator grants the access to each source.
+- **agent:** A program on the LAN that retrieves evidence through the MCP endpoint. An authorized agent has a token and a permission for each collection that it reads.
+- **worker:** The part of gustav_rag_worker that imports the sources: it discovers the objects, extracts the evidence and publishes it.
+- **source:** A store from which the worker imports. It is a recording folder, a Nextcloud photo folder, a Gmail account, or the Google Docs of an account.
+- **account:** One user identity at a source system, e.g. one Google account. The worker keeps the data of each account separate.
+- **collection:** The documents of one account or of one source. A grant gives access to a collection.
+- **document:** One imported object of a source: a recording, a photo, a mail message or a Google Doc.
+- **document version:** The extracted content of one revision of a document, made with one processing profile. Retrieval shows one version of a document: the visible version.
+- **evidence:** Text that the worker extracts from a document, with a locator to its place in the document. A generated summary is not evidence.
+- **evidence chunk:** One part of the extracted text of a document version. It has an evidence locator and an original reference.
+- **evidence locator:** The position of evidence in one document version, e.g. a time range of a recording or a tab of a Google Doc.
+- **original reference:** The link or the filename that identifies the original resource of a result at its source.
+- **citation:** The original reference and the evidence locator of a result.
+- **summary:** Generated text about one document version. It carries the IDs of the evidence chunks that support it.
+- **publication:** The step that makes a complete document version visible to retrieval.
+- **inventory:** The complete list of the objects of a source at one time.
+- **reconciliation:** The comparison of an inventory with the stored state. It finds additions, changes, moves and removals.
+- **source cursor:** The position in the changes of a source up to which the worker has stored the events.
+- **freshness:** The time since the last successful scan of a source.
+- **diarization:** The split of a transcript into speaker turns.
+- **speaker turn:** A part of a transcript that one speaker said, with its start time, its end time and a speaker label.
+- **model route:** A configured path to a model service for one kind of work, e.g. summaries or vision. A local route stays on the local network. A cloud route sends content to a cloud service.
+- **data policy:** The setting that permits or forbids cloud routes for content. Without a permission of the operator, it is local-only.
+- **processing profile:** The extractor version, the prompts and the models that make a document version. A change of one of them makes a new profile.
+- **hybrid search:** A search that combines lexical results and vector results.
+- **lexical fallback:** A search with lexical results only. The system uses it when embeddings are not available.
+- **MCP endpoint:** The HTTP listener of the system for agents. It serves the retrieval tools over the Model Context Protocol (MCP).
+- **principal:** The identity of a client of the MCP endpoint. It has a token digest, an expiry and grants.
+- **grant:** The permission of a principal to read an account or a source.
+- **job:** A durable record of one stage of the work on one document version.
+- **stage:** One step of the import: discovery, fetch, extraction, summary, embedding or publication.
+- **lease:** The claim of a worker process on a job. It has a time limit.
+- **artifact:** An immutable file with a SHA-256 digest: an original capture or a derived output.
+- **capture:** The stored original of a document: the audio, the photo, the mail snapshot or the Docs API snapshot.
+- **primary disk:** The disk that holds the database, the artifacts, the backup staging and the request counters.
+- **backup disk:** A separate physical disk that holds the encrypted backup repository.
+- **recovery point:** The state of the data in the last verified archive.
+- **target host:** The machine on which the deployment runs.
+
 ---
 
 ## QAS-001 — Freshness

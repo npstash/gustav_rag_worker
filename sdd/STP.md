@@ -2,25 +2,94 @@
 
 **SDD template version:** 2
 
+## Terms
+
+- **operator:** The person who configures the sources, the model routes, the storage and the backups. The operator grants the access to each source.
+- **agent:** A program on the LAN that retrieves evidence through the MCP endpoint. An authorized agent has a token and a permission for each collection that it reads.
+- **worker:** The part of gustav_rag_worker that imports the sources: it discovers the objects, extracts the evidence and publishes it.
+- **source:** A store from which the worker imports. It is a recording folder, a Nextcloud photo folder, a Gmail account, or the Google Docs of an account.
+- **account:** One user identity at a source system, e.g. one Google account. The worker keeps the data of each account separate.
+- **collection:** The documents of one account or of one source. A grant gives access to a collection.
+- **document:** One imported object of a source: a recording, a photo, a mail message or a Google Doc.
+- **document version:** The extracted content of one revision of a document, made with one processing profile. Retrieval shows one version of a document: the visible version.
+- **evidence:** Text that the worker extracts from a document, with a locator to its place in the document. A generated summary is not evidence.
+- **evidence chunk:** One part of the extracted text of a document version. It has an evidence locator and an original reference.
+- **evidence locator:** The position of evidence in one document version, e.g. a time range of a recording or a tab of a Google Doc.
+- **original reference:** The link or the filename that identifies the original resource of a result at its source.
+- **citation:** The original reference and the evidence locator of a result.
+- **summary:** Generated text about one document version. It carries the IDs of the evidence chunks that support it.
+- **publication:** The step that makes a complete document version visible to retrieval.
+- **inventory:** The complete list of the objects of a source at one time.
+- **reconciliation:** The comparison of an inventory with the stored state. It finds additions, changes, moves and removals.
+- **source cursor:** The position in the changes of a source up to which the worker has stored the events.
+- **stable recording:** A recording whose size and modification time did not change during the configured time.
+- **freshness:** The time since the last successful scan of a source.
+- **diarization:** The split of a transcript into speaker turns.
+- **speaker turn:** A part of a transcript that one speaker said, with its start time, its end time and a speaker label.
+- **model route:** A configured path to a model service for one kind of work, e.g. summaries or vision. A local route stays on the local network. A cloud route sends content to a cloud service.
+- **data policy:** The setting that permits or forbids cloud routes for content. Without a permission of the operator, it is local-only.
+- **capability:** A function that a dependency must give, e.g. speaker turns or image input. A capability record is the proof that a route gives it.
+- **processing profile:** The extractor version, the prompts and the models that make a document version. A change of one of them makes a new profile.
+- **embedding profile:** The embedding model with its digest, dimensions, tokenizer profile and normalization policy.
+- **hybrid search:** A search that combines lexical results and vector results.
+- **lexical fallback:** A search with lexical results only. The system uses it when embeddings are not available.
+- **retrieval mode:** The kind of search that gave a result: hybrid search or lexical fallback.
+- **MCP endpoint:** The HTTP listener of the system for agents. It serves the retrieval tools over the Model Context Protocol (MCP).
+- **principal:** The identity of a client of the MCP endpoint. It has a token digest, an expiry and grants.
+- **grant:** The permission of a principal to read an account or a source.
+- **job:** A durable record of one stage of the work on one document version.
+- **stage:** One step of the import: discovery, fetch, extraction, summary, embedding or publication.
+- **lease:** The claim of a worker process on a job. It has a time limit.
+- **fence:** The token of a lease. A process with an expired lease cannot publish or complete the job.
+- **source generation:** A value of a document that changes with a deletion or a permission change at the source. It makes older work obsolete.
+- **artifact:** An immutable file with a SHA-256 digest: an original capture or a derived output.
+- **capture:** The stored original of a document: the audio, the photo, the mail snapshot or the Docs API snapshot.
+- **pin:** A mark that keeps an artifact from garbage collection while a backup needs it.
+- **primary disk:** The disk that holds the database, the artifacts, the backup staging and the request counters.
+- **backup disk:** A separate physical disk that holds the encrypted backup repository.
+- **recovery point:** The state of the data in the last verified archive.
+- **role:** One use of the application image, with its own command and its own secrets: application, backup, maintenance or recovery.
+- **application image:** The one container image of the project. Each role runs from it.
+- **deploy bundle:** The archive of a release that holds `prepare.sh` and `compose.yaml`.
+- **target host:** The machine on which the deployment runs.
+- **credential store:** The interface of maya-auth through which a process reads its secrets.
+- **credential daemon:** A process outside the system that supplies authorized secrets from the configured vault through a Unix socket.
+- **vault:** The encrypted store of secrets that the credential store reads.
+- **logical name:** The name by which the configuration selects one secret.
+- **placeholder value:** A dummy value in the configuration that the operator must replace.
+- **Agent Broker:** The external service that routes summary requests through isolated agent sessions.
+
+## Test environment
+
+No test is written. DESIGN and this plan state these properties of the planned tests:
+
+- **Test doubles:** The tests use a fake credential store of maya-auth. Project fixtures and the fake store supply all test inputs.
+- **Isolation:** The tests need no live credentials and no checkout of another repository. Test output goes into the `.local_assets/` directory of the project.
+- **Database:** The functional tests use a private PostgreSQL with pgvector.
+- **Borg:** The Borg tests use the installed executable or a project-local distribution package.
+- **Phases:** DESIGN 9.4 gives the folder of each test phase.
+- **Marks:** None.
+- **Test data:** None.
+
 ## 1. Unit tests
 
 | Test | Description | Verifies |
 | --- | --- | --- |
-| STP-OI-01 | **Recording identity.** Compare unique and ambiguous content matches after a move. Expect identity continuity only for a verified unique match. | Recording connector |
-| STP-OI-01 | **Message contracts.** Supply missing fields, unknown fields and an invalid locator type. Expect rejection before storage or dispatch. | Source event, manifest, evidence, summary and search interfaces |
-| STP-OI-01 | **Chunk boundaries.** Split long multilingual text across headings and speaker turns. Expect overlap within CHUNK_OVERLAP (64 tokens) and locators into the original version. | Chunk and embedding adapters |
-| STP-OI-01 | **Summary evidence.** Reduce multiple summary groups. Expect each citation to identify evidence from its input version. Reject an unknown evidence ID. | Summary adapter |
+| STP-OI-01 | **Recording identity.** Compare unique and ambiguous content matches after a move. Expect identity continuity only for a verified unique match. | Source connector |
+| STP-OI-01 | **Message contracts.** Supply missing fields, unknown fields and an invalid locator type. Expect rejection before storage or dispatch. | DESIGN 8.3 |
+| STP-OI-01 | **Chunk boundaries.** Split long multilingual text across headings and speaker turns. Expect overlap within CHUNK_OVERLAP (64 tokens) and locators into the original version. | Model adapters |
+| STP-OI-01 | **Summary evidence.** Reduce multiple summary groups. Expect each citation to identify evidence from its input version. Reject an unknown evidence ID. | Model adapters |
 | STP-OI-01 | **Vector validation.** Supply an unexpected dimension, a nonfinite value and an oversized input. Expect rejection without silent truncation. | Embedding adapter |
-| STP-OI-01 | **Result ranking.** Fuse lexical and vector ranks for a query with duplicate candidates. Expect one result per candidate and stable ordering. | Internal search |
-| STP-OI-01 | **Continuation integrity.** Change the signature, principal, query, filters or index generation of a continuation. Expect rejection of each changed continuation. | Internal search |
-| STP-OI-01 | **Retry delay.** Return a transient error with a server delay above BACKOFF_MAX (900 s). Expect the worker to honor the server delay. | Stage executor |
-| STP-OI-01 | **Retry budget.** Supply repeated transient errors and a permanent schema error. Expect at most JOB_ATTEMPTS (6 attempts) for transient errors and immediate termination for invalid data. | Stage executor |
-| STP-OI-01 | **Credential mappings.** Supply an empty vault name, a relative socket path and an unknown logical name. Expect configuration rejection for the first two cases and a credential error for the unknown name. | Credentials and configuration validation |
+| STP-OI-01 | **Result ranking.** Fuse lexical and vector ranks for a query with duplicate candidates. Expect one result per candidate and stable ordering. | `POST /internal/search` |
+| STP-OI-01 | **Continuation integrity.** Change the signature, principal, query, filters or index generation of a continuation. Expect rejection of each changed continuation. | `POST /internal/search` |
+| STP-OI-01 | **Retry delay.** Return a transient error with a server delay above BACKOFF_MAX (900 s). Expect the worker to honor the server delay. | Job and artifact repositories |
+| STP-OI-01 | **Retry budget.** Supply repeated transient errors and a permanent schema error. Expect at most JOB_ATTEMPTS (6 attempts) for transient errors and immediate termination for invalid data. | Job and artifact repositories |
+| STP-OI-01 | **Credential mappings.** Supply an empty vault name, a relative socket path and an unknown logical name. Expect configuration rejection for the first two cases and a credential error for the unknown name. | Credentials, DESIGN 8.4 |
 | STP-OI-01 | **Preloaded secrets.** Use the maya-auth fake store with a configured secret. Expect retrieval by logical name from the single preload. Omit a required value. Expect a missing-secret error without partial values. | Credentials |
 | STP-OI-01 | **Audio offsets.** Provide overlapping parts with repeated labels. Expect absolute timestamps and distinct part labels unless alignment evidence connects them. | Audio adapter |
-| STP-OI-01 | **Mail body selection.** Decode nested multipart, plain-text and HTML-only messages. Expect readable text with body locators and attachment metadata. | Gmail connector |
-| STP-OI-01 | **Document positions.** Traverse nested tabs, tables and notes. Expect tab IDs and structural positions for each text range. | Docs connector |
-| STP-OI-01 | **Configuration scope.** Disable a dependency and leave its configuration unresolved. Expect validation to require only values for the active role and enabled dependencies. | Local configuration validation |
+| STP-OI-01 | **Mail body selection.** Decode nested multipart, plain-text and HTML-only messages. Expect readable text with body locators and attachment metadata. | Source connector |
+| STP-OI-01 | **Document positions.** Traverse nested tabs, tables and notes. Expect tab IDs and structural positions for each text range. | Source connector |
+| STP-OI-01 | **Configuration scope.** Disable a dependency and leave its configuration unresolved. Expect validation to require only values for the active role and enabled dependencies. | DESIGN 8.4 |
 
 ## 2. Component tests
 
@@ -28,32 +97,32 @@
 | --- | --- | --- |
 | STP-OI-02 | **MCP lifecycle.** Initialize a stateless client, send a notification, list tools and call each tool. Expect compatible negotiation and read-only tools. | MCP endpoint |
 | STP-OI-02 | **Transport restrictions.** Supply a token in the URL or an unauthorized origin. Expect rejection before dispatch. Accept a valid non-browser request without an origin. | MCP endpoint |
-| STP-OI-02 | **MCP input errors.** Submit unknown properties, invalid dates and oversize strings. Expect stable codes, safe messages, retryability and correlation IDs. | MCP tools |
-| STP-OI-02 | **Retrieval operations.** Search, read an excerpt, request its original reference and inspect source freshness. Expect bounded authorized output for each operation. | MCP search, read_document, get_source and source_status |
-| STP-OI-02 | **Version mutations.** Repeat staging, publication and hiding. Expect idempotent writes and rejection of an obsolete source generation. | Internal stage, publish and hide |
-| STP-OI-02 | **Internal read boundary.** Read through the internal interface with different permissions. Expect the database query to enforce grants. Expect content-free local health output. | Internal read, search and health |
+| STP-OI-02 | **MCP input errors.** Submit unknown properties, invalid dates and oversize strings. Expect stable codes, safe messages, retryability and correlation IDs. | MCP endpoint |
+| STP-OI-02 | **Retrieval operations.** Search, read an excerpt, request its original reference and inspect source freshness. Expect bounded authorized output for each operation. | `search`, `read_document`, `get_source`, `source_status` |
+| STP-OI-02 | **Version mutations.** Repeat staging, publication and hiding. Expect idempotent writes and rejection of an obsolete source generation. | `PUT /internal/versions/{version_id}`, `POST /internal/versions/{version_id}/publish`, `POST /internal/documents/{document_id}/hide` |
+| STP-OI-02 | **Internal read boundary.** Read through the internal interface with different permissions. Expect the database query to enforce grants. Expect content-free local health output. | `GET /internal/documents/{document_id}`, `POST /internal/search`, `GET /internal/health` |
 | STP-OI-02 | **Backend compatibility.** Substitute a backend that loses deletions, permissions, citations or atomic publication. Expect rejection of that backend. | Internal RAG service |
-| STP-OI-02 | **Recording scan.** Change a file during its final read. Expect a retry without a mixed capture. Remove the root and expect no deletion events. | Recording connector |
-| STP-OI-02 | **Photo revision.** Rename a nested photo, then change its ETag during download. Expect a stable file identity and a new fetch of the revision. | Nextcloud connector |
-| STP-OI-02 | **Mail replay.** Insert mail during inventory, expire the history marker and interrupt pagination. Expect a complete rebuild without duplicates or premature removals. | Gmail connector |
-| STP-OI-02 | **Drive replay.** Change a shared-drive document during inventory and extraction. Expect replay from the initial token and a retry of the changed revision. | Drive and Docs connectors |
+| STP-OI-02 | **Recording scan.** Change a file during its final read. Expect a retry without a mixed capture. Remove the root and expect no deletion events. | Source connector |
+| STP-OI-02 | **Photo revision.** Rename a nested photo, then change its ETag during download. Expect a stable file identity and a new fetch of the revision. | Source connector |
+| STP-OI-02 | **Mail replay.** Insert mail during inventory, expire the history marker and interrupt pagination. Expect a complete rebuild without duplicates or premature removals. | Source connector |
+| STP-OI-02 | **Drive replay.** Change a shared-drive document during inventory and extraction. Expect replay from the initial token and a retry of the changed revision. | Source connector |
 | STP-OI-02 | **Capability records.** Change the route, model, configuration fingerprint or expiry of capability evidence. Expect the affected operation to stop before model submission. | Model router |
-| STP-OI-02 | **Broker session.** Lose acknowledgement after submission. Expect recovery from the saved session and command IDs. Expect a tool policy that allows no tool. Delete the session and its chat only after durable result storage. | Broker summary adapter |
-| STP-OI-02 | **Direct text route.** Supply the verified OpenCode contract and an incompatible contract. Expect only the compatible isolated agent to receive content. | Direct OpenCode adapter |
-| STP-OI-02 | **Vision inputs.** Provide an image and a route that accepts only text. Expect image bytes on a verified vision route and rejection of text-only capability. | Vision adapter |
+| STP-OI-02 | **Broker session.** Lose acknowledgement after submission. Expect recovery from the saved session and command IDs. Expect a tool policy that allows no tool. Delete the session and its chat only after durable result storage. | Model adapters |
+| STP-OI-02 | **Direct text route.** Supply the verified OpenCode contract and an incompatible contract. Expect only the compatible isolated agent to receive content. | Model adapters |
+| STP-OI-02 | **Vision inputs.** Provide an image and a route that accepts only text. Expect image bytes on a verified vision route and rejection of text-only capability. | Model adapters |
 | STP-OI-02 | **Cloud quota.** Exceed the configured allowance or disallow cloud processing. Expect no further cloud request, including after a worker restart. | Model router |
 | STP-OI-02 | **Audio job recovery.** Lose a remote transcription job after a restart. Expect polling by saved ID, then requeue from the original after confirmed loss. | Audio adapter |
-| STP-OI-02 | **Account token replacement.** Return an invalid grant or a replacement refresh token. Expect account blocking without repeated refresh, persistence or modification of the supplied token. | Google account authorization |
-| STP-OI-02 | **Secret consumer boundaries.** Inspect the credential inputs to Borg, PostgreSQL, TLS and their child processes. Expect a protected Borg descriptor, temporary bootstrap mount and memory-only or temporary private key. | Credentials and role startup |
-| STP-OI-02 | **Source access age.** Interrupt network access after a successful scan. Expect authorized results with freshness information until expiry, followed by hidden results. | Internal search and source status |
-| STP-OI-02 | **Restore credential scope.** Start isolated recovery with separate archive and target configurations. Expect one preload for the archive passphrase and target database password. Expect no request for original database credentials. | Local CLI and credentials |
-| STP-OI-02 | **Role secrets.** Start a command with its required values and unrelated role credentials. Expect one store and one preload containing only the required values. | Local CLI and credentials |
+| STP-OI-02 | **Account token replacement.** Return an invalid grant or a replacement refresh token. Expect account blocking without repeated refresh, persistence or modification of the supplied token. | Source connector |
+| STP-OI-02 | **Secret consumer boundaries.** Inspect the credential inputs to Borg, PostgreSQL, TLS and their child processes. Expect a protected Borg descriptor, temporary bootstrap mount and memory-only or temporary private key. | Credentials, DESIGN 9.1 |
+| STP-OI-02 | **Source access age.** Interrupt network access after a successful scan. Expect authorized results with freshness information until expiry, followed by hidden results. | `POST /internal/search`, `source_status` |
+| STP-OI-02 | **Restore credential scope.** Start isolated recovery with separate archive and target configurations. Expect one preload for the archive passphrase and target database password. Expect no request for original database credentials. | Local operator interface, Credentials |
+| STP-OI-02 | **Role secrets.** Start a command with its required values and unrelated role credentials. Expect one store and one preload containing only the required values. | Local operator interface, Credentials |
 | STP-OI-02 | **Immutable artifacts.** Interrupt a write before and after the atomic rename. Expect no reference to incomplete bytes. Retain referenced artifacts during cleanup. | Artifact repository |
 | STP-OI-02 | **Fair admission.** Fill the queue with one inventory page. Expect bounded admission, a durable continuation and eventual processing of other sources. | Scheduler |
-| STP-OI-02 | **Recovery visibility.** Restore access to a blocked source with queued jobs. Expect processing to resume and evidence to stay hidden until fresh reconciliation completes. | Scheduler and internal search |
+| STP-OI-02 | **Recovery visibility.** Restore access to a blocked source with queued jobs. Expect processing to resume and evidence to stay hidden until fresh reconciliation completes. | Scheduler, `POST /internal/search` |
 | STP-OI-02 | **Backup coordination.** Delay publication during a database snapshot. Expect a matching dump and artifact manifest. Preserve pins after an archive failure. | Backup coordinator |
-| STP-OI-02 | **Retention isolation.** Mix archive prefixes and retention periods. Expect pruning only for the project prefix after verification. Expect compaction only after successful pruning. | Borg adapter |
-| STP-OI-02 | **Maintenance isolation.** Exercise pause, status, retry and resume through the local interface. Expect durable job state and no administrative network listener. | Local CLI |
+| STP-OI-02 | **Retention isolation.** Mix archive prefixes and retention periods. Expect pruning only for the project prefix after verification. Expect compaction only after successful pruning. | DESIGN 9.3 |
+| STP-OI-02 | **Maintenance isolation.** Exercise pause, status, retry and resume through the local interface. Expect durable job state and no administrative network listener. | Local operator interface |
 
 ## 3. Functional tests
 
@@ -166,11 +235,11 @@
 
 ## 7. Other tests
 
-| Test | Description |
-| --- | --- |
-| STP-OI-06 | **Type and lint checks.** Check the type and lint contracts of the application interfaces in DESIGN section 6. Expect no type or lint violations. |
-| STP-OI-06 | **Deployment schema checks.** Validate the configuration and schemas of DESIGN sections 6, 8 and 9 against the resolved deployment. Expect valid structures and consistent ports, mount paths and roles. |
-| STP-OI-06 | **Secret and dependency checks.** Check REQ-029 and the dependency declarations in DESIGN section 9. Inspect tracked files and image metadata. Expect pinned packages and no secret markers. Run the tests without another repository or live credentials. Expect project fixtures and the fake maya-auth store to supply all test inputs. |
+| Test | Description | Verifies |
+| --- | --- | --- |
+| STP-OI-06 | **Type and lint checks.** Check the type and lint contracts of the application interfaces in DESIGN section 6. Expect no type or lint violations. | none |
+| STP-OI-06 | **Deployment schema checks.** Validate the configuration and schemas of DESIGN sections 6, 8 and 9 against the resolved deployment. Expect valid structures and consistent ports, mount paths and roles. | DESIGN 6, DESIGN 8, DESIGN 9 |
+| STP-OI-06 | **Secret and dependency checks.** Check REQ-029 and the dependency declarations in DESIGN section 9. Inspect tracked files and image metadata. Expect pinned packages and no secret markers. Run the tests without another repository or live credentials. Expect project fixtures and the fake maya-auth store to supply all test inputs. | REQ-029, DESIGN 9.1 |
 
 ## 8. Open issues
 
