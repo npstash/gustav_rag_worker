@@ -251,6 +251,9 @@ The application shall reject unresolved required placeholder values before it en
 | D-04 | REQ-035, REQ-036, REQ-037, REQ-038 |
 | D-05 | REQ-039, REQ-040, REQ-041 |
 | D-06 | none |
+| D-07 | REQ-028, REQ-029 |
+| D-08 | none |
+| D-09 | none |
 | no PRD entry | REQ-032, REQ-033, REQ-043, REQ-044, UI-02 |
 
 ---

@@ -106,6 +106,9 @@ As an operator, I need imports to run without manual intervention.
 - **D-04** — The operator must be able to recover the data after a failure of the primary storage.
 - **D-05** — Imports run without manual intervention. Repeated imports produce no duplicate visible versions.
 - **D-06** — Agents search during imports and need the results in a short time.
+- **D-07** — The service holds secrets of other systems. No image, repository file, log or client gets them.
+- **D-08** — A fault in the service container must not give access to the host.
+- **D-09** — The backup disk can leave the host.
 
 ## 7. Constraints
 
