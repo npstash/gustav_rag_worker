@@ -4,18 +4,8 @@
 
 ## Terms
 
-- **worker:** The part of gustav_rag_worker that imports the sources: it discovers the objects, extracts the evidence and publishes it.
-- **collection:** The documents of one account or of one source. A grant gives access to a collection.
-- **document:** One imported object of a source: a recording, a photo, a mail message or a Google Doc.
-- **document version:** The extracted content of one revision of a document, made with one processing profile. Retrieval shows one version of a document: the visible version.
-- **evidence:** Text that the worker extracts from a document, with a locator to its place in the document. A generated summary is not evidence.
-- **original reference:** The link or the filename that identifies the original resource of a result at its source.
-- **publication:** The step that makes a complete document version visible to retrieval.
-- **model route:** A configured path to a model service for one kind of work, e.g. summaries or vision. A local route stays on the local network. A cloud route sends content to a cloud service.
-- **processing profile:** The extractor version, the prompts and the models that make a document version. A change of one of them makes a new profile.
-- **lexical fallback:** A search with lexical results only. The system uses it when embeddings are not available.
-- **retrieval mode:** The kind of search that gave a result: hybrid search or lexical fallback.
 - **source generation:** A value of a document that changes with a deletion or a permission change at the source. It makes older work obsolete.
+- **pin:** A mark that keeps an artifact from garbage collection while a backup needs it.
 - **logical name:** The name by which the configuration selects one secret.
 
 ## 1. Constraints
@@ -24,10 +14,16 @@
 
 - **DC-01** — The target host shares compute capacity with existing audio and model services.
 
-### 1.2 Constraint map
+### 1.2 PRD map
 
-| Constraint | DESIGN items |
+| Entry | DESIGN items |
 | --- | --- |
+| D-01 | AC-01, KF-01 |
+| D-02 | AC-03 |
+| D-03 | AC-06 |
+| D-04 | AC-04, 9.3 |
+| D-05 | AC-05, AC-07, KF-03 |
+| D-06 | AC-02 |
 | C-01 | AC-07, 6.2 |
 | C-02 | AC-04, 4, 9.1, 9.2 |
 | DC-01 | AC-07 |
@@ -68,7 +64,7 @@ Without embeddings, it returns lexical results. KF-04 shows the retrieval betwee
 
 ```mermaid
 sequenceDiagram
-    MCP gateway->>Authorization: Identify principal
+    MCP service->>Authorization: Identify principal
     Authorization->>Retrieval engine: Restrict partitions
     Retrieval engine->>Embedding adapter: Embed query
     alt embeddings available
@@ -85,18 +81,18 @@ sequenceDiagram
 - **ADRs:** none
 - **Not implemented:** DESIGN-OI-14
 
-Only the MCP gateway has a published port. The RAG service listens on the loopback address of the application container.
+Only the MCP service has a published port. The RAG backend listens on the loopback address of the application container.
 The database is only on the private network.
-The gateway authenticates each request before tool dispatch. The database queries check the authorization again.
+The MCP service authenticates each request before tool dispatch. The database queries check the authorization again.
 The public response for a denied ID matches the response for an absent ID.
 Each agent session of a model route has no tools.
 
 ```mermaid
 sequenceDiagram
     participant A as Authorized agent
-    participant G as MCP gateway
+    participant G as MCP service
     participant K as Credential daemon
-    participant R as RAG service
+    participant R as RAG backend
     participant D as PostgreSQL and pgvector
     G->>K: Preload the secrets of the process at startup
     A->>G: Send a request with a bearer token over TLS
@@ -144,7 +140,7 @@ sequenceDiagram
 - **Not implemented:** DESIGN-OI-14
 
 Each job is a database record with a lease and a fence. An artifact is immutable and gets its name by an atomic rename.
-The RAG service replaces the visible version in one transaction, only if the source generation and the lease remain current.
+The RAG backend replaces the visible version in one transaction, only if the source generation and the lease remain current.
 KF-03 shows the job states.
 
 ```mermaid
@@ -152,7 +148,7 @@ sequenceDiagram
     participant W as Worker
     participant D as PostgreSQL and pgvector
     participant F as Immutable artifacts
-    participant R as RAG service
+    participant R as RAG backend
     W->>D: Claim job with lease and fence
     W->>F: Write a temporary file, then rename it
     W->>R: Stage and publish with the source generation
@@ -253,7 +249,7 @@ flowchart TB
     A[Authorized agent] -->|read evidence, MCP over HTTPS| G
     subgraph S[gustav_rag_worker]
         subgraph APP[Application container]
-            G[MCP gateway] -->|read, loopback HTTP| R[RAG service]
+            G[MCP service] -->|read, loopback HTTP| R[RAG backend]
             W[Worker] -->|stage and publish, loopback HTTP| R
         end
         W -->|store originals and outputs, filesystem| F[(Immutable artifacts)]
@@ -278,7 +274,7 @@ flowchart TB
     B -->|read secrets, Unix socket| K
 ```
 
-- **Application container:** Runs the gateway, RAG service, and worker as separate processes. The code is Python.
+- **Application container:** Runs the MCP service, RAG backend, and worker as separate processes. The code is Python.
 - **PostgreSQL and pgvector:** Store jobs, authorization, source state, lexical indexes, and vectors.
 - **Backup container:** Exports a consistent database snapshot and archives the referenced artifacts. It uses the common application image.
 - **Immutable artifacts:** Store original captures and derived outputs.
@@ -304,7 +300,7 @@ flowchart LR
     P -->|request validated output| M[Model router]
     P -->|persist immutable bytes| A[Artifact repository]
     P -->|submit complete version| R[RAG publisher]
-    G[MCP gateway] -->|identify principal| Z[Authorization]
+    G[MCP service] -->|identify principal| Z[Authorization]
     Z -->|restrict partitions| Q[Retrieval engine]
     Q -->|embed query| E[Embedding adapter]
     Q -->|select authorized evidence| D[Database repository]
@@ -331,10 +327,10 @@ Section 9 describes backup and restore.
 
 #### MCP endpoint
 
-The gateway serves MCP_PATH (`/mcp`) over Streamable HTTP at MCP_PUBLIC_URL.
+The MCP service serves MCP_PATH (`/mcp`) over Streamable HTTP at MCP_PUBLIC_URL.
 It negotiates the protocol with the SDK using MCP_PROTOCOL (`2025-11-25`).
 POST supports initialization, notifications, `tools/list`, and `tools/call`.
-GET returns the transport's method error when the gateway offers no event stream.
+GET returns the transport's method error when the MCP service offers no event stream.
 Responses use stateless JSON. A session identifier grants no access.
 
 | Operation | Input | Result |
@@ -344,13 +340,13 @@ Responses use stateless JSON. A session identifier grants no access.
 | `get_source` | Document ID | Original URI or filename, account, revision, availability |
 | `source_status` | Optional authorized source IDs | Last successful scan, lag, degraded stages |
 
-The gateway requires a provisioned opaque bearer token on every request.
+The MCP service requires a provisioned opaque bearer token on every request.
 It uses a constant-time comparison and checks the principal, grants, revocation, and expiry under TOKEN_TTL (90 days).
 Clients send the Authorization header and trust the local certificate authority.
-The gateway provides no OAuth discovery or token issuance.
+The MCP service provides no OAuth discovery or token issuance.
 It rejects tokens in URLs and disables redirects and permissive CORS.
 
-The gateway checks Host and Origin allowlists. Authenticated non-browser clients may omit Origin.
+The MCP service checks Host and Origin allowlists. Authenticated non-browser clients may omit Origin.
 An unauthorized Origin receives HTTP forbidden.
 
 Tool schemas reject unknown fields, oversized strings, invalid dates, and unsupported enum values.
@@ -364,10 +360,10 @@ Codes include `invalid_argument`, `not_found`, `dependency_unavailable`, and `st
 Exceeding MCP_REQUEST_RATE (60 requests/minute/principal) produces `rate_limited`.
 KF-04 shows the retrieval.
 
-#### Internal RAG service
+#### Internal RAG backend
 
-The service listens on RAG_BIND (`127.0.0.1:8081`) inside the application container.
-The gateway or local CLI supplies the trusted principal context.
+The RAG backend listens on RAG_BIND (`127.0.0.1:8081`) inside the application container.
+The MCP service or local CLI supplies the trusted principal context.
 Database queries check authorization again. The worker can publish evidence but cannot create grants.
 
 | Operation | Contract |
@@ -379,18 +375,18 @@ Database queries check authorization again. The worker can publish evidence but 
 | `GET /internal/documents/{document_id}` | Authorize the read and return at most READ_MAX_CHARS (16000 characters). |
 | `GET /internal/health` | Return local liveness and readiness without document content. |
 
-The embedded local RAG service has a replaceable interface.
+The embedded local RAG backend has a replaceable interface.
 An external adapter must preserve publication, authorization, deletion, and citation behavior.
 The worker rejects an incompatible adapter.
 
 PostgreSQL uses its `simple` text-search configuration for mixed Polish and English text.
-The service uses multilingual embeddings and exact vector search inside authorized partitions.
+The RAG backend uses multilingual embeddings and exact vector search inside authorized partitions.
 It combines up to CANDIDATE_LIMIT (100 candidates/channel) using reciprocal rank fusion with RRF_K (60).
 It searches extracted evidence and summaries separately. Source evidence takes precedence in citations.
 A synthetic excerpt carries an explicit label.
 
 Unavailable embeddings produce lexical results with `retrieval_mode=lexical_degraded`.
-The service never compares vectors from different embedding profiles.
+The RAG backend never compares vectors from different embedding profiles.
 Stable IDs break ties. Signed cursors bind the principal, filters, and index generation.
 A changed generation invalidates the cursor.
 
@@ -670,7 +666,7 @@ sequenceDiagram
     participant B as Agent Broker
     participant O as Optional direct OpenCode
     participant A as Immutable artifacts
-    participant R as RAG service
+    participant R as RAG backend
     W->>D: Claim job with lease and fence
     alt recording
         W->>F: Fetch stable revision
@@ -722,8 +718,8 @@ stateDiagram-v2
 ```mermaid
 sequenceDiagram
     participant A as Authorized agent
-    participant G as MCP gateway
-    participant R as RAG service
+    participant G as MCP service
+    participant R as RAG backend
     participant D as PostgreSQL and pgvector
     participant L as Local model services
     A->>G: Submit query and bearer token
@@ -744,7 +740,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     participant W as Worker
-    participant R as RAG service
+    participant R as RAG backend
     participant D as PostgreSQL and pgvector
     W->>R: Hide the document with the reason and the source generation
     R->>D: Apply the tombstone and remove the visible chunks

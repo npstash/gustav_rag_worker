@@ -6,24 +6,14 @@
 
 ## Terms
 
-- **worker:** The part of gustav_rag_worker that imports the sources: it discovers the objects, extracts the evidence and publishes it.
-- **collection:** The documents of one account or of one source. A grant gives access to a collection.
-- **document:** One imported object of a source: a recording, a photo, a mail message or a Google Doc.
-- **document version:** The extracted content of one revision of a document, made with one processing profile. Retrieval shows one version of a document: the visible version.
-- **evidence:** Text that the worker extracts from a document, with a locator to its place in the document. A generated summary is not evidence.
-- **evidence locator:** The position of evidence in one document version, e.g. a time range of a recording or a tab of a Google Doc.
-- **original reference:** The link or the filename that identifies the original resource of a result at its source.
 - **publication:** The step that makes a complete document version visible to retrieval.
 - **source cursor:** The position in the changes of a source up to which the worker has stored the events.
 - **stable recording:** A recording whose size and modification time did not change during the configured time.
-- **model route:** A configured path to a model service for one kind of work, e.g. summaries or vision. A local route stays on the local network. A cloud route sends content to a cloud service.
-- **processing profile:** The extractor version, the prompts and the models that make a document version. A change of one of them makes a new profile.
 - **embedding profile:** The embedding model with its digest, dimensions, tokenizer profile and normalization policy.
 - **lexical fallback:** A search with lexical results only. The system uses it when embeddings are not available.
 - **retrieval mode:** The kind of search that gave a result: hybrid search or lexical fallback.
-- **MCP endpoint:** The HTTP listener of the system for agents. It serves the retrieval tools over the Model Context Protocol (MCP).
 - **artifact:** An immutable file with a SHA-256 digest: an original capture or a derived output.
-- **credential store:** The interface of maya-auth through which a process reads its secrets.
+- **capture:** The stored original of a document: the audio, the photo, the mail snapshot or the Docs API snapshot.
 - **RAG backend:** The local retrieval service of the system. It stores the published evidence, summaries and embeddings and searches them.
 - **MCP service:** The part of the system that serves the MCP endpoint.
 
@@ -243,9 +233,9 @@ The application shall reject unresolved required placeholder values before it en
 
 ---
 
-## Story map
+## PRD map
 
-| Story | Requirements |
+| PRD entry | Requirements |
 | --- | --- |
 | S-01 | REQ-001, REQ-002, REQ-003, REQ-004, REQ-010, REQ-011, REQ-012 |
 | S-02 | REQ-005, REQ-013, REQ-014 |
@@ -255,7 +245,13 @@ The application shall reject unresolved required placeholder values before it en
 | S-06 | REQ-025, REQ-026, REQ-027, REQ-028, REQ-029, REQ-030, REQ-031 |
 | S-07 | REQ-034, REQ-035, REQ-036, REQ-037, REQ-038 |
 | S-08 | REQ-039, REQ-040, REQ-041, REQ-042 |
-| no story | REQ-032, REQ-033, REQ-043, REQ-044, UI-02 |
+| D-01 | REQ-001, REQ-002, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008 |
+| D-02 | REQ-025, REQ-026, REQ-027, REQ-030 |
+| D-03 | REQ-021, UI-01 |
+| D-04 | REQ-035, REQ-036, REQ-037, REQ-038 |
+| D-05 | REQ-039, REQ-040, REQ-041 |
+| D-06 | none |
+| no PRD entry | REQ-032, REQ-033, REQ-043, REQ-044, UI-02 |
 
 ---
 
