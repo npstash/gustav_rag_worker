@@ -2,6 +2,22 @@
 
 **SDD template version:** 2
 
+## Terms
+
+- **worker:** The part of gustav_rag_worker that imports the sources: it discovers the objects, extracts the evidence and publishes it.
+- **collection:** The documents of one account or of one source. A grant gives access to a collection.
+- **document:** One imported object of a source: a recording, a photo, a mail message or a Google Doc.
+- **document version:** The extracted content of one revision of a document, made with one processing profile. Retrieval shows one version of a document: the visible version.
+- **evidence:** Text that the worker extracts from a document, with a locator to its place in the document. A generated summary is not evidence.
+- **original reference:** The link or the filename that identifies the original resource of a result at its source.
+- **publication:** The step that makes a complete document version visible to retrieval.
+- **model route:** A configured path to a model service for one kind of work, e.g. summaries or vision. A local route stays on the local network. A cloud route sends content to a cloud service.
+- **processing profile:** The extractor version, the prompts and the models that make a document version. A change of one of them makes a new profile.
+- **lexical fallback:** A search with lexical results only. The system uses it when embeddings are not available.
+- **retrieval mode:** The kind of search that gave a result: hybrid search or lexical fallback.
+- **source generation:** A value of a document that changes with a deletion or a permission change at the source. It makes older work obsolete.
+- **logical name:** The name by which the configuration selects one secret.
+
 ## 1. Constraints
 
 ### 1.1 Design constraints
@@ -23,6 +39,7 @@
 - **Scenarios:** QAS-001
 - **Requirements:** REQ-002, REQ-004, REQ-040
 - **ADRs:** none
+- **Not implemented:** DESIGN-OI-14
 
 The scheduler polls each source at POLL_INTERVAL (300 s). Source polling requires no inbound webhook.
 The job repository commits the events, the jobs and the cursor of one page together.
@@ -43,6 +60,7 @@ sequenceDiagram
 - **Scenarios:** QAS-002
 - **Requirements:** REQ-020, REQ-021, REQ-027
 - **ADRs:** none
+- **Not implemented:** DESIGN-OI-14
 
 One PostgreSQL database holds the lexical index and the vectors.
 The retrieval engine reads a bounded count of candidates from each channel, only inside the authorized partitions.
@@ -65,6 +83,7 @@ sequenceDiagram
 - **Scenarios:** QAS-003
 - **Requirements:** REQ-025, REQ-026, REQ-027, REQ-030
 - **ADRs:** none
+- **Not implemented:** DESIGN-OI-14
 
 Only the MCP gateway has a published port. The RAG service listens on the loopback address of the application container.
 The database is only on the private network.
@@ -93,6 +112,7 @@ sequenceDiagram
 - **Scenarios:** QAS-004
 - **Requirements:** REQ-035, REQ-036, REQ-037
 - **ADRs:** none
+- **Not implemented:** DESIGN-OI-14
 
 A separate backup container pairs a database snapshot with the artifacts that the snapshot references.
 It writes them into an encrypted Borg archive on the backup disk and verifies the archive.
@@ -102,9 +122,11 @@ A restore goes into an empty, isolated target. Section 9.3 gives the details.
 sequenceDiagram
     participant O as Operator
     participant B as Backup container
+    participant K as Credential daemon
     participant D as PostgreSQL and pgvector
     participant F as Immutable artifacts
     participant U as Backup disk
+    B->>K: Preload the secrets of the process at startup
     O->>B: Request a backup, or the schedule starts it
     B->>D: Export a repeatable-read snapshot
     B->>F: Pin and copy the referenced artifacts
@@ -119,6 +141,7 @@ sequenceDiagram
 - **Scenarios:** QAS-005
 - **Requirements:** REQ-022, REQ-039, REQ-040
 - **ADRs:** none
+- **Not implemented:** DESIGN-OI-14
 
 Each job is a database record with a lease and a fence. An artifact is immutable and gets its name by an atomic rename.
 The RAG service replaces the visible version in one transaction, only if the source generation and the lease remain current.
@@ -142,6 +165,7 @@ sequenceDiagram
 - **Scenarios:** QAS-006
 - **Requirements:** REQ-014, REQ-017, REQ-018, REQ-021
 - **ADRs:** none
+- **Not implemented:** DESIGN-OI-14
 
 Each evidence chunk has a locator into one immutable extracted version and an original reference.
 A summary carries the IDs of its evidence chunks. The worker rejects a summary with an evidence ID that is not in the input version.
@@ -161,6 +185,7 @@ sequenceDiagram
 - **Scenarios:** QAS-007
 - **Requirements:** REQ-019, REQ-041, REQ-042
 - **ADRs:** none
+- **Not implemented:** DESIGN-OI-14
 
 The scheduler shares WORKER_CONCURRENCY (2 jobs) among the source queues and gives MODEL_CONCURRENCY (1 request) to model work.
 QUEUE_HIGH_WATER (10000 jobs) limits discovery. A failed dependency delays only the jobs that need it.
@@ -249,6 +274,8 @@ flowchart TB
     W -->|fetch and extract, source and model APIs| E
     R -->|embed queries, HTTP| E
     B -->|write encrypted archives, Borg| USB[(Backup disk)]
+    APP -->|read the secrets of each process, Unix socket| K[Credential daemon]
+    B -->|read secrets, Unix socket| K
 ```
 
 - **Application container:** Runs the gateway, RAG service, and worker as separate processes. The code is Python.
@@ -257,6 +284,7 @@ flowchart TB
 - **Immutable artifacts:** Store original captures and derived outputs.
 - **Backup disk:** Holds the encrypted backup repository.
 - **External dependencies:** The source stores and the model services of section 3.
+- **Credential daemon:** Supplies the secrets of each process that needs secrets.
 
 A supervisor stops the container if a required process exits unexpectedly.
 Docker restarts the container. Database leases preserve unfinished work.
@@ -384,7 +412,6 @@ It reports queue depth, oldest pending job, source lag, dependency errors, token
 It shows a failed backup within FAILURE_STATUS_TARGET (60 s) after the detection of the failure.
 The authorized source-status tool exposes only the permitted subset. It omits dependency addresses and secrets.
 Optional source failures do not restart healthy services.
-Structured logs contain source ID, job ID, stage, duration, retry state, and correlation ID.
 
 Logs omit bodies, subjects, original filenames, tokens, and full dependency URLs.
 The logger hashes source IDs where correlation permits it. Docker limits and rotates its log files.
@@ -607,6 +634,7 @@ Retention and backup pins govern deletion of unreferenced artifacts. Archives re
 ### KF-01 — Discovery
 
 - **Story, requirements or operations:** S-01, S-02, S-03, S-04, S-08, REQ-001, REQ-002, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008, REQ-040
+- **Not implemented:** DESIGN-OI-14
 
 ```mermaid
 sequenceDiagram
@@ -628,6 +656,7 @@ sequenceDiagram
 ### KF-02 — Extraction and publication
 
 - **Story, requirements or operations:** S-01, S-02, S-03, S-04, REQ-010, REQ-013, REQ-017, REQ-020, REQ-022
+- **Not implemented:** DESIGN-OI-14
 
 ```mermaid
 sequenceDiagram
@@ -671,6 +700,7 @@ sequenceDiagram
 ### KF-03 — Jobs, extraction, and retries
 
 - **Story, requirements or operations:** S-08, REQ-018, REQ-039, REQ-041, REQ-042
+- **Not implemented:** DESIGN-OI-14
 
 ```mermaid
 stateDiagram-v2
@@ -687,6 +717,7 @@ stateDiagram-v2
 ### KF-04 — Retrieval
 
 - **Story, requirements or operations:** S-05, REQ-020, REQ-021, REQ-027
+- **Not implemented:** DESIGN-OI-14
 
 ```mermaid
 sequenceDiagram
@@ -705,9 +736,10 @@ sequenceDiagram
     G-->>A: Return the result
 ```
 
-### KF-05 — Reindex and removal
+### KF-05 — Removal
 
-- **Story, requirements or operations:** REQ-023, REQ-024
+- **Story, requirements or operations:** REQ-023
+- **Not implemented:** DESIGN-OI-14
 
 ```mermaid
 sequenceDiagram
@@ -843,8 +875,6 @@ A result record contains the validated summary for that request.
 A lock for each key protects both records.
 
 ## 9. Deployment
-
-- **Deployment and configuration:** —
 
 ### 9.1 Target environment and images
 
@@ -1010,9 +1040,7 @@ Changed extractors, prompts, or models change the processing-profile hash.
 ### 9.4 Verification environment
 
 Static, unit, functional, and quality checks use `tests/static/`, `tests/unit/`, `tests/functional/`, and `tests/qas/`, respectively.
-Tests use a fake maya-auth credential store and require no live credentials or checkout of another repository.
-Functional tests use private PostgreSQL with pgvector. Borg tests use the installed executable or a project-local distribution package.
-Each phase runs even if a previous phase fails. Test output belongs in the project's `.local_assets/` directory.
+Each phase runs even if a previous phase fails.
 
 ## 10. Open issues
 
@@ -1029,6 +1057,7 @@ Each phase runs even if a previous phase fails. Test output belongs in the proje
 - **DESIGN-OI-11** — No key flow shows S-06. This document does not give the order of the operations for principal registration, grants and revocation.
 - **DESIGN-OI-12** — No key flow shows S-07. The recovery role is no element of sections 3 to 5, and section 9.3 gives only a part of the order of the restore.
 - **DESIGN-OI-13** — KF-03 shows no transition out of `retry_wait`, none for an expired lease and none for a retry by the operator. This document does not give the state of the job after them.
+- **DESIGN-OI-14** — The repository has no code. No architecture choice and no key flow is implemented.
 
 ## 11. Default values
 

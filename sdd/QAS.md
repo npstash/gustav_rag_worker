@@ -2,6 +2,18 @@
 
 **SDD template version:** 2
 
+## Terms
+
+- **worker:** The part of gustav_rag_worker that imports the sources: it discovers the objects, extracts the evidence and publishes it.
+- **document:** One imported object of a source: a recording, a photo, a mail message or a Google Doc.
+- **document version:** The extracted content of one revision of a document, made with one processing profile. Retrieval shows one version of a document: the visible version.
+- **evidence:** Text that the worker extracts from a document, with a locator to its place in the document. A generated summary is not evidence.
+- **original reference:** The link or the filename that identifies the original resource of a result at its source.
+- **publication:** The step that makes a complete document version visible to retrieval.
+- **processing profile:** The extractor version, the prompts and the models that make a document version. A change of one of them makes a new profile.
+- **lexical fallback:** A search with lexical results only. The system uses it when embeddings are not available.
+- **artifact:** An immutable file with a SHA-256 digest: an original capture or a derived output.
+
 ---
 
 ## QAS-001 — Freshness

@@ -2,6 +2,20 @@
 
 **SDD template version:** 2
 
+## Terms
+
+- **collection:** The documents of one account or of one source. A grant gives access to a collection.
+- **document version:** The extracted content of one revision of a document, made with one processing profile. Retrieval shows one version of a document: the visible version.
+- **evidence:** Text that the worker extracts from a document, with a locator to its place in the document. A generated summary is not evidence.
+- **evidence chunk:** One part of the extracted text of a document version. It has an evidence locator and an original reference.
+- **evidence locator:** The position of evidence in one document version, e.g. a time range of a recording or a tab of a Google Doc.
+- **original reference:** The link or the filename that identifies the original resource of a result at its source.
+- **model route:** A configured path to a model service for one kind of work, e.g. summaries or vision. A local route stays on the local network. A cloud route sends content to a cloud service.
+- **processing profile:** The extractor version, the prompts and the models that make a document version. A change of one of them makes a new profile.
+- **MCP endpoint:** The HTTP listener of the system for agents. It serves the retrieval tools over the Model Context Protocol (MCP).
+- **credential store:** The interface of maya-auth through which a process reads its secrets.
+- **evaluation corpus:** A curated set of documents and queries with known evidence, for the measurement of the retrieval quality.
+
 ## 1. Goal and context
 
 - **Problem:** Recordings, photos, mail, and documents reside in separate stores. Agents need to find information across them.

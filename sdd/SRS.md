@@ -4,6 +4,29 @@
 
 **Requirement format:** EARS
 
+## Terms
+
+- **worker:** The part of gustav_rag_worker that imports the sources: it discovers the objects, extracts the evidence and publishes it.
+- **collection:** The documents of one account or of one source. A grant gives access to a collection.
+- **document:** One imported object of a source: a recording, a photo, a mail message or a Google Doc.
+- **document version:** The extracted content of one revision of a document, made with one processing profile. Retrieval shows one version of a document: the visible version.
+- **evidence:** Text that the worker extracts from a document, with a locator to its place in the document. A generated summary is not evidence.
+- **evidence locator:** The position of evidence in one document version, e.g. a time range of a recording or a tab of a Google Doc.
+- **original reference:** The link or the filename that identifies the original resource of a result at its source.
+- **publication:** The step that makes a complete document version visible to retrieval.
+- **source cursor:** The position in the changes of a source up to which the worker has stored the events.
+- **stable recording:** A recording whose size and modification time did not change during the configured time.
+- **model route:** A configured path to a model service for one kind of work, e.g. summaries or vision. A local route stays on the local network. A cloud route sends content to a cloud service.
+- **processing profile:** The extractor version, the prompts and the models that make a document version. A change of one of them makes a new profile.
+- **embedding profile:** The embedding model with its digest, dimensions, tokenizer profile and normalization policy.
+- **lexical fallback:** A search with lexical results only. The system uses it when embeddings are not available.
+- **retrieval mode:** The kind of search that gave a result: hybrid search or lexical fallback.
+- **MCP endpoint:** The HTTP listener of the system for agents. It serves the retrieval tools over the Model Context Protocol (MCP).
+- **artifact:** An immutable file with a SHA-256 digest: an original capture or a derived output.
+- **credential store:** The interface of maya-auth through which a process reads its secrets.
+- **RAG backend:** The local retrieval service of the system. It stores the published evidence, summaries and embeddings and searches them.
+- **MCP service:** The part of the system that serves the MCP endpoint.
+
 ---
 
 ## 1. Source discovery
