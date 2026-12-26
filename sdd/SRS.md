@@ -1,6 +1,10 @@
 # Software Requirements Specification (SRS)
 
+**SDD template version:** 2
+
 **Requirement format:** EARS
+
+---
 
 ## 1. Source discovery
 
@@ -191,6 +195,8 @@ The application shall provide local status, retry, pause, reindex, backup, and d
 
 The application shall reject unresolved required placeholder values before it enables the production functions that use them.
 
+---
+
 ## User interface
 
 ### UI-01 — Agent retrieval
@@ -201,7 +207,7 @@ The application shall reject unresolved required placeholder values before it en
   When an agent reads evidence, the MCP service shall return a bounded excerpt (REQ-021, REQ-027).
   When an agent requests source status, the MCP service shall show authorized source freshness (REQ-027).
 - **Feedback:** Structured errors distinguish invalid input, denial, and dependency failure.
-- **Realization:** MCP tools in the [container interfaces](DESIGN.md#61-container-interfaces).
+- **Realization:** The tools of the MCP endpoint.
 
 ### UI-02 — Local operation
 
@@ -212,8 +218,22 @@ The application shall reject unresolved required placeholder values before it en
 - **Feedback:** The operator receives an exit status and redacted structured output.
 - **Realization:** A local command interface through Docker Compose.
 
+---
+
+## Story map
+
+| Story | Requirements |
+| --- | --- |
+| no story | REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, REQ-010, REQ-011, REQ-012, REQ-013, REQ-014, REQ-015, REQ-016, REQ-017, REQ-018, REQ-019, REQ-020, REQ-021, REQ-022, REQ-023, REQ-024, REQ-025, REQ-026, REQ-027, REQ-028, REQ-029, REQ-030, REQ-031, REQ-032, REQ-033, REQ-034, REQ-035, REQ-036, REQ-037, REQ-038, REQ-039, REQ-040, REQ-041, REQ-042, REQ-043, REQ-044, UI-01, UI-02 |
+
+---
+
+## Open issues
+
+None.
+
+---
+
 ## Default values
 
-| Name | Default | Unit | Configuration key | Meaning |
-| --- | --- | --- | --- | --- |
-| — | — | — | — | — |
+None.
