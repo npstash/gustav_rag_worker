@@ -102,6 +102,9 @@ None.
 | D-04 | QAS-004 |
 | D-05 | QAS-005, QAS-007 |
 | D-06 | QAS-002 |
+| D-07 | none |
+| D-08 | none |
+| D-09 | none |
 | C-01 | QAS-007 |
 | C-02 | QAS-004 |
 

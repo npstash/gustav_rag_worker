@@ -50,3 +50,4 @@
 - 20261216-02 Nestor fbe52b062e37 Run the roles of the application image as the service user of the host, or as the user that runs prepare.sh, with HOME as a tmpfs and the configuration in the XDG folder of that user.
 - 20261216-03 Nestor fbe52b062e37 Use maya-auth 0.0.5 and a credential daemon with its socket protocol.
 - 20261216-04 Nestor fbe52b062e37 Reach the audio service through the gateway of the default Docker bridge, on which the audio service also listens.
+- 20261226-01 Nestor d304202e439c The application joins the Docker network gustav and calls the Agent Broker and the audio service by their container names over plain HTTP, with the login of the broker and without an API key for the audio service.

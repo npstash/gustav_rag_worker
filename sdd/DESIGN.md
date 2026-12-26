@@ -24,6 +24,9 @@
 | D-04 | AC-04, 9.3 |
 | D-05 | AC-05, AC-07, KF-03 |
 | D-06 | AC-02 |
+| D-07 | 6.2, 8.4, 9.1 |
+| D-08 | 9.2 |
+| D-09 | AC-04, 9.3 |
 | C-01 | AC-07, 6.2 |
 | C-02 | AC-04, 4, 9.1, 9.2 |
 | DC-01 | AC-07 |
@@ -207,7 +210,7 @@ flowchart LR
     R -->|read photos, WebDAV over HTTPS| N[Nextcloud AIO]
     R -->|read selected accounts, OAuth over HTTPS| G[Gmail, Drive and Docs]
     R -->|transcribe audio, multipart HTTP| T[Local audio service]
-    R -->|request summaries, HTTPS and SSE| B[Agent Broker]
+    R -->|request summaries, HTTP and SSE| B[Agent Broker]
     B -->|run a session, provider API| C[OpenCode or Claude SDK]
     R -->|request text, session API| D[Optional direct OpenCode]
     D -->|request generation, model API| M[Local model or permitted cloud service]
@@ -491,7 +494,7 @@ A malformed input receives a redacted terminal error. Unrelated jobs continue.
 
 #### Audio adapter
 
-The adapter sends multipart `POST /v1/audio/transcriptions` to AUDIO_URL (HTTP through the Docker host gateway, port 38445).
+The adapter sends multipart `POST /v1/audio/transcriptions` to AUDIO_URL (`http://gustav_audio_service:38445`). The audio service needs no API key.
 It requests `response_format=verbose_json` within AUDIO_TIMEOUT (14400 s).
 The local service requires `model`: AUDIO_MODEL (`default`), the ID of one of its configurations or an alias.
 The local service profile adds `speakers=diarize` and `priority=false`.
@@ -515,7 +518,7 @@ ALLOW_INCOMPLETE_DIARIZATION (`false`) controls incomplete publication with the 
 #### Model adapters
 
 The default summary route selects the dedicated local-only OpenCode agent BROKER_AGENT.
-BROKER_URL (HTTPS through the Docker host gateway, port 38443) serves the session API and event stream with Basic authentication.
+BROKER_URL (`http://gustav_agent_broker:38443`) serves the session API and event stream with Basic authentication.
 The adapter creates an isolated session through `/agents/{agent}/sessions`.
 The request names the client BROKER_CLIENT (`gustav_rag_worker`), the user BROKER_USER, and a new chat with BROKER_WORKSPACE (`gustav_rag_worker`), BROKER_MODEL, and `force` `true`, which makes a missing workspace folder. Its tool policy allows no tool.
 It connects the event stream before it submits the command to `/commands`.
@@ -829,7 +832,7 @@ The configuration holds no secret values.
 | Nextcloud | Read-only account name and app password |
 | Google account | OAuth client ID, client secret, and supplied refresh token |
 | Broker and direct OpenCode | Separate account name and password for each enabled route |
-| Local models and audio | Model API key and optional embedding and audio API keys |
+| Local models | Model API key and optional embedding API key |
 | Borg | Passphrase selected by `backup.passphrase_secret` |
 
 The application services preload database, TLS, cursor, and enabled dependency secrets.
@@ -938,6 +941,9 @@ The firewall and Docker forwarding rules restrict IPv4 and IPv6 clients to the p
 The internal RAG listener uses RAG_BIND (`127.0.0.1:8081`).
 Only the private Docker network exposes DB_HOST (Compose service `db`) at DB_PORT (5432 TCP).
 The backup service has only the private database network and no listener.
+The application is in the private database network and in the Docker network `gustav`.
+It calls the Agent Broker and the audio service by their container names in `gustav`, over HTTP.
+It sends the login of the broker to the Agent Broker. It sends no API key to the audio service.
 
 Health checks and metrics have no LAN port. Each Compose health check uses HEALTH_TIMEOUT (5 s).
 
@@ -949,8 +955,6 @@ Health checks and metrics have no LAN port. Each Compose health check uses HEALT
 The application has outbound access to Google and permitted model services.
 Containers require no host network, privileged mode, or Docker socket.
 
-A container cannot use its own loopback or a host gateway to reach a host-loopback-only audio service.
-Thus the audio service must also listen on the gateway address of the default Docker bridge. Its host configuration must add this address.
 The default bridge URLs map the container gateway alias to the target host.
 A containerized dependency can join a private network.
 A native dependency can use a dedicated bridge address restricted to the application subnet.
@@ -958,7 +962,7 @@ The application does not reconfigure existing listeners.
 The deployment permits HTTP model traffic only on a trusted isolated network.
 
 An untrusted LAN segment requires a verified TLS frontend or encrypted tunnel.
-Google, broker, and Nextcloud connections verify certificates with the configured trust anchors.
+Google and Nextcloud connections verify certificates with the configured trust anchors.
 
 ### 9.3 Backup and restore
 
@@ -1111,7 +1115,7 @@ The endpoint rows below describe the address roles without deployment host names
 | OBSOLETE_RETENTION | 7 | days | worker.obsolete_version_retention_days | Old version rollback and garbage-collection delay |
 | MODEL_CLOUD_ALLOWED | false | boolean | models.cloud_allowed | No cloud model disclosure by default |
 | SUMMARY_OUTPUT_TOKENS | 512 | tokens | models.summary_output_tokens | Summary output bound |
-| BROKER_URL | HTTPS through the Docker host gateway, port 38443 | URL | models.broker.base_url | Local broker through the host bridge |
+| BROKER_URL | `http://gustav_agent_broker:38443` | URL | models.broker.base_url | Agent Broker in the Docker network `gustav` |
 | BROKER_AGENT | — | name | models.broker.agent | Dedicated tool-disabled profile |
 | BROKER_CLIENT | gustav_rag_worker | client ID | models.broker.client_id | Client at the broker |
 | BROKER_USER | — | user ID | models.broker.user | User of the chats at the broker |
@@ -1122,7 +1126,7 @@ The endpoint rows below describe the address roles without deployment host names
 | OLLAMA_URL | HTTP through the Docker host gateway, port 11434 | URL | models.ollama.base_url | Local embeddings and optional text model |
 | EMBEDDING_MODEL | embeddinggemma | model ID | models.ollama.embedding_model | Candidate; validate availability and quality |
 | EMBEDDING_DIMENSIONS | 768 | dimensions | models.ollama.embedding_dimensions | Candidate profile; reject runtime mismatch |
-| AUDIO_URL | HTTP through the Docker host gateway, port 38445 | URL | audio.base_url | Local transcription endpoint |
+| AUDIO_URL | `http://gustav_audio_service:38445` | URL | audio.base_url | Audio service in the Docker network `gustav` |
 | AUDIO_MODEL | default | configuration ID or alias | audio.model | Speech model of the audio service |
 | AUDIO_PART_BYTES | 24000000 | bytes | audio.part_max_bytes | Conservative encoded upload bound |
 | AUDIO_OVERLAP | 2 | s | audio.overlap_seconds | Cross-part timestamp overlap |
