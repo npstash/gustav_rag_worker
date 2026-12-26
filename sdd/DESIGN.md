@@ -1050,10 +1050,10 @@ Each phase runs even if a previous phase fails.
 - **DESIGN-OI-08** — [#7](https://github.com/npstash/gustav_rag_worker/issues/7): Image digests and certificate identity.
 - **DESIGN-OI-09** — [#8](https://github.com/npstash/gustav_rag_worker/issues/8): Credential mappings, disk UUIDs, and independent recovery material.
 - **DESIGN-OI-10** — [#10](https://github.com/npstash/gustav_rag_worker/issues/10): Role-specific file mounts for secrets supplied by file, including the TLS key.
-- **DESIGN-OI-11** — No key flow shows S-06. This document does not give the order of the operations for principal registration, grants and revocation.
-- **DESIGN-OI-12** — No key flow shows S-07. The recovery role is no element of sections 3 to 5, and section 9.3 gives only a part of the order of the restore.
-- **DESIGN-OI-13** — KF-03 shows no transition out of `retry_wait`, none for an expired lease and none for a retry by the operator. This document does not give the state of the job after them.
-- **DESIGN-OI-14** — The repository has no code. No architecture choice and no key flow is implemented.
+- **DESIGN-OI-11** — [#35](https://github.com/npstash/gustav_rag_worker/issues/35): No key flow shows S-06. This document does not give the order of the operations for principal registration, grants and revocation.
+- **DESIGN-OI-12** — [#36](https://github.com/npstash/gustav_rag_worker/issues/36): No key flow shows S-07. The recovery role is no element of sections 3 to 5, and section 9.3 gives only a part of the order of the restore.
+- **DESIGN-OI-13** — [#37](https://github.com/npstash/gustav_rag_worker/issues/37): KF-03 shows no transition out of `retry_wait`, none for an expired lease and none for a retry by the operator. This document does not give the state of the job after them.
+- **DESIGN-OI-14** — [#38](https://github.com/npstash/gustav_rag_worker/issues/38): The repository has no code. No architecture choice and no key flow is implemented.
 
 ## 11. Default values
 

@@ -65,4 +65,4 @@ None.
 
 ## 2. Open issues
 
-- **TRACE-OI-01** — The repository has no code. No requirement has a module.
+- **TRACE-OI-01** — [#38](https://github.com/npstash/gustav_rag_worker/issues/38): The repository has no code. No requirement has a module.

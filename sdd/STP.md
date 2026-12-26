@@ -10,8 +10,8 @@ None.
 
 No test is written. DESIGN and this plan state these properties of the planned tests:
 
-- **Test doubles:** The tests use a fake credential store of maya-auth. Project fixtures and the fake store supply all test inputs.
-- **Isolation:** The tests need no live credentials and no checkout of another repository. Test output goes into the `.local_assets/` directory of the project.
+- **Test doubles:** The tests of section 1 use a fake credential store of maya-auth.
+- **Isolation:** Test output goes into the `.local_assets/` directory of the project.
 - **Phases:** DESIGN 9.4 gives the folder of each test phase.
 - **Test data:** None.
 
@@ -20,7 +20,7 @@ No test is written. DESIGN and this plan state these properties of the planned t
 - **Framework:** not known (STP-OI-03)
 - **Command:** not known (STP-OI-03)
 - **Marks:** none
-- **Needs:** A private PostgreSQL with pgvector. The installed Borg executable, or a project-local distribution package of Borg.
+- **Needs:** A private PostgreSQL with pgvector. The installed Borg executable, or a project-local distribution package of Borg. The tests need no live credentials and no checkout of another repository. Project fixtures and the fake credential store supply all test inputs.
 
 | Item | Tests |
 | --- | --- |
@@ -70,9 +70,8 @@ No test is written. DESIGN and this plan state these properties of the planned t
 | REQ-044 | STP-OI-03 |
 | UI-01 | STP-OI-03 |
 | UI-02 | STP-OI-03 |
-| DESIGN 6 | STP-OI-06 |
-| DESIGN 6.1: MCP endpoint | STP-OI-02 |
-| DESIGN 6.1: Internal RAG backend | STP-OI-01, STP-OI-02 |
+| DESIGN 6.1: MCP endpoint | STP-OI-02, STP-OI-06 |
+| DESIGN 6.1: Internal RAG backend | STP-OI-01, STP-OI-02, STP-OI-06 |
 | DESIGN 6.1: Local operator interface | STP-OI-02, STP-OI-03 |
 | DESIGN 6.2 | STP-OI-02 |
 | DESIGN 6.2: Source connector | STP-OI-01, STP-OI-02 |
@@ -80,13 +79,12 @@ No test is written. DESIGN and this plan state these properties of the planned t
 | DESIGN 6.2: Model adapters | STP-OI-01, STP-OI-02 |
 | DESIGN 6.2: Credentials | STP-OI-01, STP-OI-02 |
 | DESIGN 6.2: Job and artifact repositories | STP-OI-01, STP-OI-02 |
-| DESIGN 8 | STP-OI-06 |
 | DESIGN 8.2 | STP-OI-02 |
 | DESIGN 8.3 | STP-OI-01 |
-| DESIGN 8.4 | STP-OI-01, STP-OI-02 |
+| DESIGN 8.4 | STP-OI-01, STP-OI-02, STP-OI-06 |
 | DESIGN 8.5 | STP-OI-02 |
-| DESIGN 9 | STP-OI-06 |
 | DESIGN 9.1 | STP-OI-02, STP-OI-06 |
+| DESIGN 9.2 | STP-OI-06 |
 | DESIGN 9.3 | STP-OI-02 |
 
 ## 2. Tests with the external services
@@ -94,7 +92,7 @@ No test is written. DESIGN and this plan state these properties of the planned t
 - **Framework:** not known (STP-OI-04)
 - **Command:** not known (STP-OI-04)
 - **Marks:** none
-- **Needs:** The services that the system uses: Nextcloud AIO, the Google accounts, the local audio service, the Agent Broker, OpenCode, the local model services, an enabled cloud route, PostgreSQL with pgvector, a credential daemon with a vault, and Borg. An MCP client that trusts the local certificate authority. A build of the application image.
+- **Needs:** The services that the system uses: Nextcloud AIO, the Google accounts, the local audio service, the Agent Broker, OpenCode, the local model services, an enabled cloud route, PostgreSQL with pgvector, a credential daemon with a vault, and Borg. An MCP client that trusts the local certificate authority. A build of the application image. The credentials of these services.
 
 | Item | Tests |
 | --- | --- |
@@ -414,9 +412,9 @@ Preconditions: The target host runs representative model services. An isolated d
 
 ## Open issues
 
-- **STP-OI-01** — The tests of the unit phase for the DESIGN items of section 1 are planned. They are not written.
-- **STP-OI-02** — The tests of single containers and single components for the DESIGN items of section 1 are planned. They are not written.
-- **STP-OI-03** — The tests of the functional phase for the requirements and the UI entries of section 1 are planned. They are not written. The framework and the command of section 1 are not known.
-- **STP-OI-04** — The tests of section 2 are planned. They are not written. The framework and the command of section 2 are not known.
-- **STP-OI-05** — The tests of section 3 are planned. They are not written. The framework and the command of section 3 are not known.
-- **STP-OI-06** — The checks of the static phase for the items of section 1 are planned. They are not written.
+- **STP-OI-01** — [#29](https://github.com/npstash/gustav_rag_worker/issues/29): The tests of the unit phase for the DESIGN items of section 1 are planned. They are not written.
+- **STP-OI-02** — [#30](https://github.com/npstash/gustav_rag_worker/issues/30): The tests of single containers and single components for the DESIGN items of section 1 are planned. They are not written.
+- **STP-OI-03** — [#31](https://github.com/npstash/gustav_rag_worker/issues/31): The tests of the functional phase for the requirements and the UI entries of section 1 are planned. They are not written. The framework and the command of section 1 are not known.
+- **STP-OI-04** — [#32](https://github.com/npstash/gustav_rag_worker/issues/32): The tests of section 2 are planned. They are not written. The framework and the command of section 2 are not known.
+- **STP-OI-05** — [#33](https://github.com/npstash/gustav_rag_worker/issues/33): The tests of section 3 are planned. They are not written. The framework and the command of section 3 are not known.
+- **STP-OI-06** — [#34](https://github.com/npstash/gustav_rag_worker/issues/34): The checks of the static phase for the items of section 1 are planned. They are not written.
