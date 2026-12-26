@@ -1,18 +1,180 @@
 # Design — gustav_rag_worker
 
-## 1. Overview
+**SDD template version:** 2
 
-The worker indexes personal recordings, photos, mail, and documents in a local retrieval service.
-Authenticated agents can retrieve evidence and find its original source.
+## 1. Constraints
 
-## 2. Architectural drivers
+### 1.1 Design constraints
 
-- **Functional requirements:** The [SRS](SRS.md) defines source access, evidence extraction, publication, retrieval, and recovery.
-- **Quality attributes:** The [QAS](QAS.md) defines the limits for freshness, search, authorization, recovery, evidence quality, and resource use.
-- **Constraints:** The target host shares compute capacity with existing audio and model services.
-- Sources can contain sensitive data and instructions. The worker treats source content as evidence.
-- Model processing stays local unless the operator explicitly permits a cloud route.
-- The worker uses one application image, configurable primary storage, and a separate backup disk.
+- **DC-01** — The target host shares compute capacity with existing audio and model services.
+
+### 1.2 Constraint map
+
+| Constraint | DESIGN items |
+| --- | --- |
+| C-01 | AC-07, 6.2 |
+| C-02 | AC-04, 4, 9.1, 9.2 |
+| DC-01 | AC-07 |
+
+## 2. Architecture choices
+
+### AC-01 — Polled sources and one durable page commit
+
+- **Scenarios:** QAS-001
+- **Requirements:** REQ-002, REQ-004, REQ-040
+- **ADRs:** none
+
+The scheduler polls each source at POLL_INTERVAL (300 s). Source polling requires no inbound webhook.
+The job repository commits the events, the jobs and the cursor of one page together.
+Extraction and publication run as leased jobs after the commit. KF-01 and KF-02 show the full path.
+
+```mermaid
+sequenceDiagram
+    loop each source, at POLL_INTERVAL
+        Scheduler->>Connectors: Request source pages
+        Connectors->>Job repository: Submit events and cursor
+    end
+    Job repository->>Stage executor: Lease work
+    Stage executor->>RAG publisher: Submit complete version
+```
+
+### AC-02 — Lexical and vector search in one database, inside authorized partitions
+
+- **Scenarios:** QAS-002
+- **Requirements:** REQ-020, REQ-021, REQ-027
+- **ADRs:** none
+
+One PostgreSQL database holds the lexical index and the vectors.
+The retrieval engine reads a bounded count of candidates from each channel, only inside the authorized partitions.
+Without embeddings, it returns lexical results. KF-04 shows the retrieval between the containers.
+
+```mermaid
+sequenceDiagram
+    MCP gateway->>Authorization: Identify principal
+    Authorization->>Retrieval engine: Restrict partitions
+    Retrieval engine->>Embedding adapter: Embed query
+    alt embeddings available
+        Retrieval engine->>Database repository: Select lexical and vector candidates
+    else embeddings unavailable
+        Retrieval engine->>Database repository: Select lexical candidates
+    end
+```
+
+### AC-03 — One authenticated listener and a second authorization check in the database query
+
+- **Scenarios:** QAS-003
+- **Requirements:** REQ-025, REQ-026, REQ-027, REQ-030
+- **ADRs:** none
+
+Only the MCP gateway has a published port. The RAG service listens on the loopback address of the application container.
+The database is only on the private network.
+The gateway authenticates each request before tool dispatch. The database queries check the authorization again.
+The public response for a denied ID matches the response for an absent ID.
+Each agent session of a model route has no tools.
+
+```mermaid
+sequenceDiagram
+    participant A as Authorized agent
+    participant G as MCP gateway
+    participant K as Credential daemon
+    participant R as RAG service
+    participant D as PostgreSQL and pgvector
+    G->>K: Preload the secrets of the process at startup
+    A->>G: Send a request with a bearer token over TLS
+    G->>G: Check Host, Origin, token, grants, revocation, and expiry
+    G->>R: Send trusted principal and bounded request
+    R->>D: Query with the grants of the principal
+    R-->>G: Return authorized content, or the response for an absent ID
+    G-->>A: Return the response
+```
+
+### AC-04 — Consistent snapshot in an encrypted archive on a separate disk
+
+- **Scenarios:** QAS-004
+- **Requirements:** REQ-035, REQ-036, REQ-037
+- **ADRs:** none
+
+A separate backup container pairs a database snapshot with the artifacts that the snapshot references.
+It writes them into an encrypted Borg archive on the backup disk and verifies the archive.
+A restore goes into an empty, isolated target. Section 9.3 gives the details.
+
+```mermaid
+sequenceDiagram
+    participant O as Operator
+    participant B as Backup container
+    participant D as PostgreSQL and pgvector
+    participant F as Immutable artifacts
+    participant U as Backup disk
+    O->>B: Request a backup, or the schedule starts it
+    B->>D: Export a repeatable-read snapshot
+    B->>F: Pin and copy the referenced artifacts
+    B->>D: Dump with the exported snapshot
+    B->>U: Write the encrypted archive
+    B->>U: Verify the archive
+    B->>D: Record the completion time and release the pins
+```
+
+### AC-05 — Database jobs with leases and fences, and conditional publication
+
+- **Scenarios:** QAS-005
+- **Requirements:** REQ-022, REQ-039, REQ-040
+- **ADRs:** none
+
+Each job is a database record with a lease and a fence. An artifact is immutable and gets its name by an atomic rename.
+The RAG service replaces the visible version in one transaction, only if the source generation and the lease remain current.
+KF-03 shows the job states.
+
+```mermaid
+sequenceDiagram
+    participant W as Worker
+    participant D as PostgreSQL and pgvector
+    participant F as Immutable artifacts
+    participant R as RAG service
+    W->>D: Claim job with lease and fence
+    W->>F: Write a temporary file, then rename it
+    W->>R: Stage and publish with the source generation
+    R->>D: Publish if generation and lease remain current
+    W->>D: Complete the fenced job
+```
+
+### AC-06 — Evidence with locators into immutable versions, and validated generated text
+
+- **Scenarios:** QAS-006
+- **Requirements:** REQ-014, REQ-017, REQ-018, REQ-021
+- **ADRs:** none
+
+Each evidence chunk has a locator into one immutable extracted version and an original reference.
+A summary carries the IDs of its evidence chunks. The worker rejects a summary with an evidence ID that is not in the input version.
+The search reads extracted evidence and summaries separately. Source evidence takes precedence in citations.
+A photo description keeps uncertain inferences in a separate field.
+
+```mermaid
+sequenceDiagram
+    Stage executor->>Extraction adapters: Normalize content
+    Stage executor->>Model router: Request validated output
+    Stage executor->>Artifact repository: Persist immutable bytes
+    Stage executor->>RAG publisher: Submit complete version
+```
+
+### AC-07 — Bounded queues for each source and one policy gate for model routes
+
+- **Scenarios:** QAS-007
+- **Requirements:** REQ-019, REQ-041, REQ-042
+- **ADRs:** none
+
+The scheduler shares WORKER_CONCURRENCY (2 jobs) among the source queues and gives MODEL_CONCURRENCY (1 request) to model work.
+QUEUE_HIGH_WATER (10000 jobs) limits discovery. A failed dependency delays only the jobs that need it.
+Each container has a memory cap. The model router enforces the content policy. It rejects a cloud route unless MODEL_CLOUD_ALLOWED (`false`) permits it.
+
+```mermaid
+flowchart LR
+    Q1[Queue of source 1] --> S[Scheduler<br/>WORKER_CONCURRENCY]
+    Q2[Queue of source 2] --> S
+    S --> P[Stage executor]
+    P -->|MODEL_CONCURRENCY| M[Model router]
+    M --> L[Local route]
+    M -->|only with MODEL_CLOUD_ALLOWED and a request cap| C[Cloud route]
+```
 
 ## 3. System context (C4 level 1)
 
@@ -38,6 +200,8 @@ flowchart LR
     C -->|request generation, model API| M
     R -->|request local vision and embeddings, HTTP API| L[Local model services]
     R -->|write encrypted Borg archives, filesystem| U[(Backup disk)]
+    classDef external stroke-dasharray: 4 4
+    class B,C,D,M external
 ```
 
 - **Operator:** Manages external services and grants source access.
@@ -61,26 +225,38 @@ A result identifies the original resource. The source system controls access to 
 
 ```mermaid
 flowchart TB
-    A[Agent] -->|read evidence, MCP over HTTPS| G
-    subgraph APP[Application container, Python]
-        G[MCP gateway] -->|read, loopback HTTP| R[RAG service]
-        W[Worker] -->|stage and publish, loopback HTTP| R
+    A[Authorized agent] -->|read evidence, MCP over HTTPS| G
+    subgraph S[gustav_rag_worker]
+        subgraph APP[Application container]
+            G[MCP gateway] -->|read, loopback HTTP| R[RAG service]
+            W[Worker] -->|stage and publish, loopback HTTP| R
+        end
+        W -->|store originals and outputs, filesystem| F[(Immutable artifacts)]
+        W -->|commit events and jobs, SQL| DB[(PostgreSQL and pgvector)]
+        R -->|authorize and rank, SQL| DB
+        B[Backup container] -->|export consistent snapshot, SQL| DB
+        B -->|read pinned objects, filesystem| F
     end
-    W -->|store originals and outputs, filesystem| F[(Immutable artifacts)]
-    W -->|commit events and jobs, SQL| DB[(PostgreSQL and pgvector)]
-    R -->|authorize and rank, SQL| DB
-    W -->|fetch and extract, source and model APIs| E[External dependencies]
+    subgraph E[External dependencies]
+        RS[(Recording store)]
+        N[Nextcloud AIO]
+        GD[Gmail, Drive and Docs]
+        T[Local audio service]
+        AB[Agent Broker]
+        D[Optional direct OpenCode]
+        L[Local model services]
+    end
+    W -->|fetch and extract, source and model APIs| E
     R -->|embed queries, HTTP| E
-    B[Backup container, common image] -->|export consistent snapshot, SQL| DB
-    B -->|read pinned objects, filesystem| F
-    B -->|write encrypted archives, Borg| USB[(Separate disk)]
+    B -->|write encrypted archives, Borg| USB[(Backup disk)]
 ```
 
-- **Application container:** Runs the gateway, RAG service, and worker as separate processes.
+- **Application container:** Runs the gateway, RAG service, and worker as separate processes. The code is Python.
 - **PostgreSQL and pgvector:** Store jobs, authorization, source state, lexical indexes, and vectors.
-- **Backup container:** Exports a consistent database snapshot and archives the referenced artifacts.
+- **Backup container:** Exports a consistent database snapshot and archives the referenced artifacts. It uses the common application image.
 - **Immutable artifacts:** Store original captures and derived outputs.
-- **Separate disk:** Holds the encrypted backup repository.
+- **Backup disk:** Holds the encrypted backup repository.
+- **External dependencies:** The source stores and the model services of section 3.
 
 A supervisor stops the container if a required process exits unexpectedly.
 Docker restarts the container. Database leases preserve unfinished work.
@@ -158,7 +334,7 @@ Authentication fails at the transport before tool dispatch.
 Tool errors contain a stable code, safe message, retry indicator, and opaque correlation ID.
 Codes include `invalid_argument`, `not_found`, `dependency_unavailable`, and `stale_cursor`.
 Exceeding MCP_REQUEST_RATE (60 requests/minute/principal) produces `rate_limited`.
-Section 7 describes retrieval.
+KF-04 shows the retrieval.
 
 #### Internal RAG service
 
@@ -179,6 +355,17 @@ The embedded local RAG service has a replaceable interface.
 An external adapter must preserve publication, authorization, deletion, and citation behavior.
 The worker rejects an incompatible adapter.
 
+PostgreSQL uses its `simple` text-search configuration for mixed Polish and English text.
+The service uses multilingual embeddings and exact vector search inside authorized partitions.
+It combines up to CANDIDATE_LIMIT (100 candidates/channel) using reciprocal rank fusion with RRF_K (60).
+It searches extracted evidence and summaries separately. Source evidence takes precedence in citations.
+A synthetic excerpt carries an explicit label.
+
+Unavailable embeddings produce lexical results with `retrieval_mode=lexical_degraded`.
+The service never compares vectors from different embedding profiles.
+Stable IDs break ties. Signed cursors bind the principal, filters, and index generation.
+A changed generation invalidates the cursor.
+
 #### Local operator interface
 
 The CLI provides redacted status, diagnostics, retry, pause, reindex, backup, restore, and principal administration.
@@ -194,6 +381,7 @@ Only the operator makes tokens and distributes them through the respective secre
 
 Status distinguishes liveness from dependency readiness.
 It reports queue depth, oldest pending job, source lag, dependency errors, token failures, disk space, and backup age.
+It shows a failed backup within FAILURE_STATUS_TARGET (60 s) after the detection of the failure.
 The authorized source-status tool exposes only the permitted subset. It omits dependency addresses and secrets.
 Optional source failures do not restart healthy services.
 Structured logs contain source ID, job ID, stage, duration, retry state, and correlation ID.
@@ -216,7 +404,26 @@ The logger hashes source IDs where correlation permits it. Docker limits and rot
 #### Source connector
 
 Recordings come from read-only roots. Walks at POLL_INTERVAL (300 s) may use filesystem events as additional hints.
-Section 7 describes file stability, cursor commits, and incomplete inventories.
+KF-01 shows the discovery. The section "Job and artifact repositories" describes the cursor commits.
+Source polling requires no inbound webhook.
+
+For Gmail, the connector records a history marker before inventory.
+It reads subsequent history from that marker after inventory. An expired marker starts a full inventory.
+For Drive, it records a start token before inventory, then processes changes from that token.
+It commits each continuation with its events. Only the final committed page replaces the start token.
+
+Recording size and modification time must remain stable for FILE_STABLE_WINDOW (60 s).
+The connector hashes the final read and compares metadata before and after the read.
+It rejects symbolic link traversal and retries changed files.
+Nextcloud retries an ETag mismatch. Docs compares Drive metadata before and after extraction.
+Reconciliation at RECONCILE_INTERVAL (86400 s) corrects missed edits.
+
+An explicit deletion event confirms deletion. Otherwise, MISSING_SCANS (2 scans) must complete without the document.
+An incomplete scan, missing root, or incorrect disk identity cannot remove unseen content.
+A confirmed access denial hides the affected document immediately.
+An authorization failure hides the account's collection.
+A network error retains the last authorized snapshot and reports its age.
+SOURCE_ACCESS_TTL (86400 s) limits visibility until a successful access check.
 
 A dedicated read-only account uses an app password at NEXTCLOUD_URL.
 The connector uses bounded-depth WebDAV `PROPFIND` and an ETag-checked `GET`.
@@ -259,6 +466,12 @@ The operator verifies consent configuration and token lifetime for the configure
 A replacement refresh token blocks the account until the operator supplies it and restarts the worker.
 
 An `invalid_grant` response blocks the account without repeated refresh attempts.
+
+The worker normalizes supported photos and applies orientation correction before vision processing.
+It disables external entities, network resolution, active HTML, and unsupported decoder formats.
+SOURCE_MAX_BYTES (33554432 bytes) limits source objects, and SOURCE_MEMORY_CEILING (67108864 bytes) caps the configured buffer size.
+The worker enforces IMAGE_MAX_PIXELS (40000000 pixels), process memory limits, and decoder deadlines on untrusted content.
+A malformed input receives a redacted terminal error. Unrelated jobs continue.
 
 #### Audio adapter
 
@@ -324,6 +537,18 @@ Quota counters persist on the primary disk.
 All agent sessions disable tools, shell, files, web access, and MCP calls.
 The router rejects any route that cannot enforce this restriction.
 
+The worker splits text at structural boundaries, then at the selected tokenizer limit.
+It preserves transcript turns and their absolute time ranges where possible.
+CHUNK_TOKENS (512 tokens) and CHUNK_OVERLAP (64 tokens) control size and overlap.
+The smaller of the configured size and verified embedding context limits the chunk.
+The worker counts provider tokens separately from embedding tokens.
+For a long document, it summarizes bounded groups and reduces their summaries.
+
+Each reduction carries evidence IDs.
+Summary requests have a MODEL_TIMEOUT (600 s) deadline and reserve SUMMARY_OUTPUT_TOKENS (512 tokens) for output.
+Validation checks evidence IDs against the input version and rejects detectable unsupported claims.
+Uncertainties remain visible. QAS-006 measures factual support on a sample.
+
 #### Credentials
 
 Each process that needs secrets creates one maya-auth store with `CredentialStoreFactory.default(socket=credentials.socket)`.
@@ -338,54 +563,13 @@ An unknown logical name raises `CredentialStoreError`. Errors contain no secret 
 
 The worker never creates, writes, generates, rotates, or stores a secret.
 
-## 7. Key flows
+#### Job and artifact repositories
 
-### 7.1 Discovery and publication
-
-```mermaid
-sequenceDiagram
-    participant S as Source
-    participant W as Worker
-    participant D as PostgreSQL
-    participant M as Model service
-    participant R as RAG publisher
-    W->>S: Read inventory or change page
-    W->>D: Commit events, jobs, and cursor
-    W->>D: Claim job with lease and fence
-    W->>S: Fetch stable revision
-    W->>M: Extract or summarize within policy
-    M-->>W: Structured output
-    W->>W: Validate and persist immutable artifacts
-    W->>R: Stage version and embeddings
-    R->>D: Publish if generation and lease remain current
-    W->>D: Complete the fenced job
-```
-
-Source polling requires no inbound webhook.
+KF-03 shows the states of a job (DESIGN-OI-13).
 The repository commits identified events, jobs or explicit terminal exclusions, and their cursor together.
 It rejects a cursor change if it cannot account for the entire page.
 Unique event keys and upserts permit replay without duplicate work.
 Extraction can finish after the cursor advances.
-
-For Gmail, the connector records a history marker before inventory.
-It reads subsequent history from that marker after inventory. An expired marker starts a full inventory.
-For Drive, it records a start token before inventory, then processes changes from that token.
-It commits each continuation with its events. Only the final committed page replaces the start token.
-
-Recording size and modification time must remain stable for FILE_STABLE_WINDOW (60 s).
-The connector hashes the final read and compares metadata before and after the read.
-It rejects symbolic link traversal and retries changed files.
-Nextcloud retries an ETag mismatch. Docs compares Drive metadata before and after extraction.
-Reconciliation at RECONCILE_INTERVAL (86400 s) corrects missed edits.
-
-An explicit deletion event confirms deletion. Otherwise, MISSING_SCANS (2 scans) must complete without the document.
-An incomplete scan, missing root, or incorrect disk identity cannot remove unseen content.
-A confirmed access denial hides the affected document immediately.
-An authorization failure hides the account's collection.
-A network error retains the last authorized snapshot and reports its age.
-SOURCE_ACCESS_TTL (86400 s) limits visibility until a successful access check.
-
-### 7.2 Jobs, extraction, and retries
 
 The stages are discovery, fetch, extraction, summary, embedding, and publication.
 Stage states include `pending`, `leased`, `retry_wait`, `blocked_capability`, `blocked_auth`, `dead_letter`, and `done`.
@@ -404,57 +588,12 @@ It admits them as space becomes available.
 A recovering source can process jobs while its evidence stays hidden.
 A complete fresh scan restores visibility in the transaction that commits its changes.
 
-The worker normalizes supported photos and applies orientation correction before vision processing.
-It disables external entities, network resolution, active HTML, and unsupported decoder formats.
-SOURCE_MAX_BYTES (33554432 bytes) limits source objects, and SOURCE_MEMORY_CEILING (67108864 bytes) caps the configured buffer size.
-The worker enforces IMAGE_MAX_PIXELS (40000000 pixels), process memory limits, and decoder deadlines on untrusted content.
-A malformed input receives a redacted terminal error. Unrelated jobs continue.
-
 A failed database connection stops publication and cursor commits. Durable jobs resume after reconnection.
 A corrupt artifact quarantines its version until the worker restores or refetches the evidence.
 
-The worker splits text at structural boundaries, then at the selected tokenizer limit.
-It preserves transcript turns and their absolute time ranges where possible.
-CHUNK_TOKENS (512 tokens) and CHUNK_OVERLAP (64 tokens) control size and overlap.
-The smaller of the configured size and verified embedding context limits the chunk.
-The worker counts provider tokens separately from embedding tokens.
-For a long document, it summarizes bounded groups and reduces their summaries.
+#### RAG publisher
 
-Each reduction carries evidence IDs.
-Summary requests have a MODEL_TIMEOUT (600 s) deadline and reserve SUMMARY_OUTPUT_TOKENS (512 tokens) for output.
-Validation checks evidence IDs against the input version and rejects detectable unsupported claims.
-Uncertainties remain visible. QAS-006 measures factual support on a sample.
-
-### 7.3 Retrieval
-
-```mermaid
-sequenceDiagram
-    participant A as Agent
-    participant G as MCP gateway
-    participant R as RAG service
-    participant D as PostgreSQL
-    A->>G: Submit query and bearer token
-    G->>R: Send trusted principal and bounded query
-    R->>D: Resolve authorized active partitions
-    R->>R: Embed query with active profile
-    R->>D: Retrieve lexical and vector candidates
-    R->>R: Combine ranks and attach locators
-    R-->>A: Return authorized excerpts, citations, mode, and freshness through gateway
-```
-
-PostgreSQL uses its `simple` text-search configuration for mixed Polish and English text.
-The service uses multilingual embeddings and exact vector search inside authorized partitions.
-It combines up to CANDIDATE_LIMIT (100 candidates/channel) using reciprocal rank fusion with RRF_K (60).
-It searches extracted evidence and summaries separately. Source evidence takes precedence in citations.
-A synthetic excerpt carries an explicit label.
-
-Unavailable embeddings produce lexical results with `retrieval_mode=lexical_degraded`.
-The service never compares vectors from different embedding profiles.
-Stable IDs break ties. Signed cursors bind the principal, filters, and index generation.
-A changed generation invalidates the cursor.
-
-### 7.4 Reindex and removal
-
+KF-05 shows a removal.
 The publisher builds a new processing or embedding profile beside the active profile.
 It checks corpus coverage and quality before it switches profiles in a transaction.
 It retains the prior profile through OBSOLETE_RETENTION (7 days).
@@ -462,6 +601,125 @@ A deletion or permission change supersedes older work through the source generat
 The publisher removes visible chunks immediately.
 
 Retention and backup pins govern deletion of unreferenced artifacts. Archives retain historical content until their retention expires.
+
+## 7. Key flows
+
+### KF-01 — Discovery
+
+- **Story, requirements or operations:** S-01, S-02, S-03, S-04, S-08, REQ-001, REQ-002, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008, REQ-040
+
+```mermaid
+sequenceDiagram
+    participant W as Worker
+    participant F as Recording store
+    participant N as Nextcloud AIO
+    participant G as Gmail, Drive and Docs
+    participant D as PostgreSQL and pgvector
+    alt recordings
+        W->>F: Walk the read-only roots
+    else photos
+        W->>N: Read the photo folders with PROPFIND
+    else mail and documents
+        W->>G: Read inventory or change page
+    end
+    W->>D: Commit events, jobs, and cursor
+```
+
+### KF-02 — Extraction and publication
+
+- **Story, requirements or operations:** S-01, S-02, S-03, S-04, REQ-010, REQ-013, REQ-017, REQ-020, REQ-022
+
+```mermaid
+sequenceDiagram
+    participant W as Worker
+    participant D as PostgreSQL and pgvector
+    participant F as Recording store
+    participant N as Nextcloud AIO
+    participant G as Gmail, Drive and Docs
+    participant T as Local audio service
+    participant L as Local model services
+    participant B as Agent Broker
+    participant O as Optional direct OpenCode
+    participant A as Immutable artifacts
+    participant R as RAG service
+    W->>D: Claim job with lease and fence
+    alt recording
+        W->>F: Fetch stable revision
+        W->>T: Transcribe with speaker turns
+    else photo
+        W->>N: Fetch stable revision
+        W->>L: Describe the image
+    else mail or document
+        W->>G: Fetch stable revision
+    end
+    alt broker route
+        W->>B: Summarize within policy
+        B-->>W: Structured output
+    else direct route
+        W->>O: Summarize within policy
+        O-->>W: Structured output
+    end
+    W->>L: Embed the chunks
+    W->>W: Validate
+    W->>A: Persist immutable artifacts
+    W->>R: Stage version and embeddings
+    W->>R: Request publication
+    R->>D: Publish if generation and lease remain current
+    W->>D: Complete the fenced job
+```
+
+### KF-03 — Jobs, extraction, and retries
+
+- **Story, requirements or operations:** S-08, REQ-018, REQ-039, REQ-041, REQ-042
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending
+    pending --> leased: claim with lease and fence
+    leased --> done: stage complete
+    leased --> retry_wait: transient timeout, quota error, or server failure
+    leased --> blocked_capability: capability unavailable
+    leased --> blocked_auth: credential failure
+    leased --> dead_letter: retry budget exhausted, permanent schema error, or unsupported type
+    done --> [*]
+```
+
+### KF-04 — Retrieval
+
+- **Story, requirements or operations:** S-05, REQ-020, REQ-021, REQ-027
+
+```mermaid
+sequenceDiagram
+    participant A as Authorized agent
+    participant G as MCP gateway
+    participant R as RAG service
+    participant D as PostgreSQL and pgvector
+    participant L as Local model services
+    A->>G: Submit query and bearer token
+    G->>R: Send trusted principal and bounded query
+    R->>D: Resolve authorized active partitions
+    R->>L: Embed query with active profile
+    R->>D: Retrieve lexical and vector candidates
+    R->>R: Combine ranks and attach locators
+    R-->>G: Return authorized excerpts, citations, mode, and freshness
+    G-->>A: Return the result
+```
+
+### KF-05 — Reindex and removal
+
+- **Story, requirements or operations:** REQ-023, REQ-024
+
+```mermaid
+sequenceDiagram
+    participant W as Worker
+    participant R as RAG service
+    participant D as PostgreSQL and pgvector
+    W->>R: Hide the document with the reason and the source generation
+    R->>D: Apply the tombstone and remove the visible chunks
+    W->>R: Request publication of an older version
+    R->>D: Compare the source generation
+    R-->>W: Reject the publication
+```
 
 ## 8. Data model
 
@@ -591,7 +849,7 @@ A lock for each key protects both records.
 ### 9.1 Target environment and images
 
 The deployment requires Ubuntu Server and Docker Compose.
-**MISSING:** The target hardware, including CPU, memory, and disk capacities. [#1](https://github.com/npstash/gustav_rag_worker/issues/1)
+The target hardware, including CPU, memory, and disk capacities, is not known (DESIGN-OI-01).
 The tag `gustav_rag_worker-vX.Y.Z` runs the release workflow.
 The workflow publishes the common application image `ghcr.io/npstash/gustav_rag_worker:X.Y.Z`.
 It also publishes the deploy bundle `gustav_rag_worker-deploy-X.Y.Z.tar.gz` with `SHA256SUMS`.
@@ -755,26 +1013,24 @@ Static, unit, functional, and quality checks use `tests/static/`, `tests/unit/`,
 Tests use a fake maya-auth credential store and require no live credentials or checkout of another repository.
 Functional tests use private PostgreSQL with pgvector. Borg tests use the installed executable or a project-local distribution package.
 Each phase runs even if a previous phase fails. Test output belongs in the project's `.local_assets/` directory.
-The [STP](STP.md) defines manual procedures.
 
-## 10. Architecture decisions
+## 10. Open issues
 
-[Architecture decision log](ADL.md)
+- **DESIGN-OI-01** — [#1](https://github.com/npstash/gustav_rag_worker/issues/1): Installed hardware, memory, CPU allocation, disk sizes, and storage throughput on the target host.
+- **DESIGN-OI-02** — [#2](https://github.com/npstash/gustav_rag_worker/issues/2): Source roots, account list, photo folders, Google project identifiers, and consent configuration.
+- **DESIGN-OI-03** — [#3](https://github.com/npstash/gustav_rag_worker/issues/3): A verified diarization backend and its long-recording capabilities.
+- **DESIGN-OI-04** — [#4](https://github.com/npstash/gustav_rag_worker/issues/4): Model IDs, digests, context limits, embedding dimensions, and verified vision capabilities.
+- **DESIGN-OI-05** — [#5](https://github.com/npstash/gustav_rag_worker/issues/5): Deployed broker and OpenCode API versions and verified session tool isolation.
+- **DESIGN-OI-06** — [#6](https://github.com/npstash/gustav_rag_worker/issues/6): Dedicated broker authorization or an accepted operational trust boundary.
+- **DESIGN-OI-07** — [#24](https://github.com/npstash/gustav_rag_worker/issues/24): Separate credentials of the application role and the backup role.
+- **DESIGN-OI-08** — [#7](https://github.com/npstash/gustav_rag_worker/issues/7): Image digests and certificate identity.
+- **DESIGN-OI-09** — [#8](https://github.com/npstash/gustav_rag_worker/issues/8): Credential mappings, disk UUIDs, and independent recovery material.
+- **DESIGN-OI-10** — [#10](https://github.com/npstash/gustav_rag_worker/issues/10): Role-specific file mounts for secrets supplied by file, including the TLS key.
+- **DESIGN-OI-11** — No key flow shows S-06. This document does not give the order of the operations for principal registration, grants and revocation.
+- **DESIGN-OI-12** — No key flow shows S-07. The recovery role is no element of sections 3 to 5, and section 9.3 gives only a part of the order of the restore.
+- **DESIGN-OI-13** — KF-03 shows no transition out of `retry_wait`, none for an expired lease and none for a retry by the operator. This document does not give the state of the job after them.
 
-## 11. Open issues
-
-- **MISSING:** Installed hardware, memory, CPU allocation, disk sizes, and storage throughput on the target host. [#1](https://github.com/npstash/gustav_rag_worker/issues/1)
-- **MISSING:** Source roots, account list, photo folders, Google project identifiers, and consent configuration. [#2](https://github.com/npstash/gustav_rag_worker/issues/2)
-- **MISSING:** A verified diarization backend and its long-recording capabilities. [#3](https://github.com/npstash/gustav_rag_worker/issues/3)
-- **MISSING:** Model IDs, digests, context limits, embedding dimensions, and verified vision capabilities. [#4](https://github.com/npstash/gustav_rag_worker/issues/4)
-- **MISSING:** Deployed broker and OpenCode API versions and verified session tool isolation. [#5](https://github.com/npstash/gustav_rag_worker/issues/5)
-- **MISSING:** Dedicated broker authorization or an accepted operational trust boundary. [#6](https://github.com/npstash/gustav_rag_worker/issues/6)
-- **MISSING:** Separate credentials of the application role and the backup role. [#24](https://github.com/npstash/gustav_rag_worker/issues/24)
-- **MISSING:** Image digests and certificate identity. [#7](https://github.com/npstash/gustav_rag_worker/issues/7)
-- **MISSING:** Credential mappings, disk UUIDs, and independent recovery material. [#8](https://github.com/npstash/gustav_rag_worker/issues/8)
-- **MISSING:** Role-specific file mounts for secrets supplied by file, including the TLS key. [#10](https://github.com/npstash/gustav_rag_worker/issues/10)
-
-## 12. Default values
+## 11. Default values
 
 The [QAS](QAS.md#default-values) defines evaluation values, the configured backup interval, and container memory limits.
 The endpoint rows below describe the address roles without deployment host names.
@@ -810,6 +1066,7 @@ The endpoint rows below describe the address roles without deployment host names
 | MCP_CONCURRENT_REQUESTS | 2 | requests | mcp.concurrent_requests_per_principal | Concurrent requests per principal |
 | BACKUP_COMMAND_TIMEOUT | 3600 | s | — | Backup subprocess deadline |
 | BACKUP_OUTPUT_MAX | 1048576 | bytes | — | Backup command output limit |
+| FAILURE_STATUS_TARGET | 60 | s | — | Maximum delay from the detection of a backup failure to the status change |
 | BACKUP_COPY_BLOCK | 1048576 | bytes | — | Artifact copy block |
 | MCP_REQUEST_RATE | 60 | requests/minute/principal | mcp.requests_per_minute_per_principal | Rate ceiling |
 | READ_MAX_CHARS | 16000 | characters | mcp.read_max_characters | Bounded document read |

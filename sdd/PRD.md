@@ -1,4 +1,6 @@
-# Product Requirements Document (Living PRD)
+# Product Requirements Document (PRD) — gustav_rag_worker
+
+**SDD template version:** 2
 
 ## 1. Goal and context
 
@@ -10,18 +12,17 @@
 
 - **Main users:** The operator and authorized agents on the LAN.
 - **Personas / segments:** The operator configures sources, model routes, storage, and backups. The maintainer diagnoses import failures locally.
-- **Key needs:** Agents need access to evidence from authorized collections. The operator needs permission to process each source.
-- **MISSING:** The source locations and the accounts that the operator may process. [#2](https://github.com/npstash/gustav_rag_worker/issues/2)
+- **Key needs:** Agents need access to evidence from authorized collections. The operator needs permission to process each source (PRD-OI-01).
 
 ## 3. Success criteria (metrics)
 
 | Metric | Current state | Target |
 | --- | --- | --- |
-| Source coverage | — | The manual tests in the [STP](STP.md#6-manual-tests) pass for recordings, photos, mail, and documents. |
+| Source coverage | — | The manual tests pass for recordings, photos, mail, and documents. |
 | Evidence traceability | — | Each result includes an original reference and an evidence locator. |
 | Isolation | — | Only the authenticated MCP endpoint accepts LAN connections. |
-| Recovery | — | An isolated restore meets [QAS-004](QAS.md#qas-004--recoverability). |
-| Retrieval usefulness | — | Search and extraction meet [QAS-006](QAS.md#qas-006--retrieval-and-extraction-usefulness) on the evaluation corpus. |
+| Recovery | — | An isolated restore from the backup disk returns consistent data and authenticated retrieval. |
+| Retrieval usefulness | — | Search and extraction return supported evidence with valid original references on the evaluation corpus. |
 | Incremental imports | — | Repeated imports produce no duplicate visible versions. |
 
 ## 4. Scope
@@ -35,8 +36,7 @@
 - Summaries, evidence chunks, embeddings, and local hybrid search.
 - Authenticated MCP access to authorized accounts, with original links and recording filenames.
 - Secret access through the credential store of maya-auth.
-- One application image and a separate PostgreSQL container on the target host.
-- **MISSING:** Confirmation that the target host runs Ubuntu Server and supports Docker. [#21](https://github.com/npstash/gustav_rag_worker/issues/21)
+- One application image and a separate PostgreSQL container on the target host (PRD-OI-02).
 - Image releases, Compose deployment, operator instructions, monitoring, and encrypted Borg backups.
 
 ### Out of scope (non-goals)
@@ -48,27 +48,55 @@
 - Use of a generated summary as source evidence.
 - High availability across hosts and automatic destructive recovery.
 
-## 5. Functional requirements
+## 5. User stories
 
-The [SRS](SRS.md) specifies source imports, extraction, retrieval, access control, operation, and recovery.
+### S-01 — Import recordings with speaker turns
 
-## 6. Non-functional requirements
+As an operator, I need to import recordings with speaker turns.
 
-- **Performance:** [QAS-002](QAS.md#qas-002--retrieval-latency).
-- **Security:** [QAS-003](QAS.md#qas-003--security-boundary).
-- **Scalability:** [QAS-007](QAS.md#qas-007--resource-and-dependency-isolation).
-- **Availability:** [QAS-001](QAS.md#qas-001--freshness), [QAS-004](QAS.md#qas-004--recoverability), [QAS-005](QAS.md#qas-005--crash-consistency-and-bounded-recovery), and [QAS-008](QAS.md#qas-008--backup-failure-visibility).
-- **Retrieval and extraction quality:** [QAS-006](QAS.md#qas-006--retrieval-and-extraction-usefulness).
+### S-02 — Find photographed information
 
-## 7. User stories (living layer — GitHub Issues)
+As an agent, I need to find information in photos.
 
-| # | Story | Requirements | Link |
-| --- | --- | --- | --- |
-| US-01 | As an operator, I need to import recordings with speaker turns. | REQ-001–004, REQ-010–012 | [#11](https://github.com/npstash/gustav_rag_worker/issues/11) |
-| US-02 | As an agent, I need to find information in photos. | REQ-005, REQ-013–014 | [#12](https://github.com/npstash/gustav_rag_worker/issues/12) |
-| US-03 | As an agent, I need to search selected mail accounts. | REQ-006–007, REQ-015 | [#13](https://github.com/npstash/gustav_rag_worker/issues/13) |
-| US-04 | As an agent, I need to search current Google Docs. | REQ-008–009, REQ-016 | [#14](https://github.com/npstash/gustav_rag_worker/issues/14) |
-| US-05 | As an agent, I need reliable evidence and references to its source. | REQ-017–024 | [#15](https://github.com/npstash/gustav_rag_worker/issues/15) |
-| US-06 | As an operator, I need to protect accounts and credentials. | REQ-025–031 | [#16](https://github.com/npstash/gustav_rag_worker/issues/16) |
-| US-07 | As an operator, I need to recover data after a storage failure. | REQ-032–038 | [#17](https://github.com/npstash/gustav_rag_worker/issues/17) |
-| US-08 | As an operator, I need imports to run without manual intervention. | REQ-039–044 | [#18](https://github.com/npstash/gustav_rag_worker/issues/18) |
+### S-03 — Search selected mail accounts
+
+As an agent, I need to search selected mail accounts.
+
+### S-04 — Search current Google Docs
+
+As an agent, I need to search current Google Docs.
+
+### S-05 — Retrieve reliable evidence
+
+As an agent, I need reliable evidence and references to its source.
+
+### S-06 — Protect accounts and credentials
+
+As an operator, I need to protect accounts and credentials.
+
+### S-07 — Recover after storage failure
+
+As an operator, I need to recover data after a storage failure.
+
+### S-08 — Operate without manual import work
+
+As an operator, I need imports to run without manual intervention.
+
+## 6. Drivers
+
+- **D-01** — Agents need to find new and changed content without manual imports.
+- **D-02** — Sources can contain sensitive data and instructions. Agents get evidence only from authorized collections.
+- **D-03** — An agent must be able to follow each result to the original resource.
+- **D-04** — The operator must be able to recover the data after a failure of the primary storage.
+- **D-05** — Imports run without manual intervention. Repeated imports produce no duplicate visible versions.
+- **D-06** — Agents search during imports and need the results in a short time.
+
+## 7. Constraints
+
+- **C-01** — Model processing stays local unless the operator explicitly permits a cloud route.
+- **C-02** — The worker uses one application image, configurable primary storage, and a separate backup disk.
+
+## 8. Open issues
+
+- **PRD-OI-01** — [#2](https://github.com/npstash/gustav_rag_worker/issues/2): The source locations and the accounts that the operator may process.
+- **PRD-OI-02** — [#21](https://github.com/npstash/gustav_rag_worker/issues/21): Confirmation that the target host runs Ubuntu Server and supports Docker.
