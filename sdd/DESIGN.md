@@ -35,7 +35,6 @@
 - **Scenarios:** QAS-001
 - **Requirements:** REQ-002, REQ-004, REQ-040
 - **ADRs:** none
-- **Not implemented:** DESIGN-OI-14
 
 The scheduler polls each source at POLL_INTERVAL (300 s). Source polling requires no inbound webhook.
 The job repository commits the events, the jobs and the cursor of one page together.
@@ -56,7 +55,6 @@ sequenceDiagram
 - **Scenarios:** QAS-002
 - **Requirements:** REQ-020, REQ-021, REQ-027
 - **ADRs:** none
-- **Not implemented:** DESIGN-OI-14
 
 One PostgreSQL database holds the lexical index and the vectors.
 The retrieval engine reads a bounded count of candidates from each channel, only inside the authorized partitions.
@@ -79,7 +77,6 @@ sequenceDiagram
 - **Scenarios:** QAS-003
 - **Requirements:** REQ-025, REQ-026, REQ-027, REQ-030
 - **ADRs:** none
-- **Not implemented:** DESIGN-OI-14
 
 Only the MCP service has a published port. The RAG backend listens on the loopback address of the application container.
 The database is only on the private network.
@@ -108,7 +105,6 @@ sequenceDiagram
 - **Scenarios:** QAS-004
 - **Requirements:** REQ-035, REQ-036, REQ-037
 - **ADRs:** none
-- **Not implemented:** DESIGN-OI-14
 
 A separate backup container pairs a database snapshot with the artifacts that the snapshot references.
 It writes them into an encrypted Borg archive on the backup disk and verifies the archive.
@@ -137,7 +133,6 @@ sequenceDiagram
 - **Scenarios:** QAS-005
 - **Requirements:** REQ-022, REQ-039, REQ-040
 - **ADRs:** none
-- **Not implemented:** DESIGN-OI-14
 
 Each job is a database record with a lease and a fence. An artifact is immutable and gets its name by an atomic rename.
 The RAG backend replaces the visible version in one transaction, only if the source generation and the lease remain current.
@@ -161,7 +156,6 @@ sequenceDiagram
 - **Scenarios:** QAS-006
 - **Requirements:** REQ-014, REQ-017, REQ-018, REQ-021
 - **ADRs:** none
-- **Not implemented:** DESIGN-OI-14
 
 Each evidence chunk has a locator into one immutable extracted version and an original reference.
 A summary carries the IDs of its evidence chunks. The worker rejects a summary with an evidence ID that is not in the input version.
@@ -181,7 +175,6 @@ sequenceDiagram
 - **Scenarios:** QAS-007
 - **Requirements:** REQ-019, REQ-041, REQ-042
 - **ADRs:** none
-- **Not implemented:** DESIGN-OI-14
 
 The scheduler shares WORKER_CONCURRENCY (2 jobs) among the source queues and gives MODEL_CONCURRENCY (1 request) to model work.
 QUEUE_HIGH_WATER (10000 jobs) limits discovery. A failed dependency delays only the jobs that need it.
@@ -630,7 +623,6 @@ Retention and backup pins govern deletion of unreferenced artifacts. Archives re
 ### KF-01 — Discovery
 
 - **Story, requirements or operations:** S-01, S-02, S-03, S-04, S-08, REQ-001, REQ-002, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008, REQ-040
-- **Not implemented:** DESIGN-OI-14
 
 ```mermaid
 sequenceDiagram
@@ -652,7 +644,6 @@ sequenceDiagram
 ### KF-02 — Extraction and publication
 
 - **Story, requirements or operations:** S-01, S-02, S-03, S-04, REQ-010, REQ-013, REQ-017, REQ-020, REQ-022
-- **Not implemented:** DESIGN-OI-14
 
 ```mermaid
 sequenceDiagram
@@ -696,7 +687,6 @@ sequenceDiagram
 ### KF-03 — Jobs, extraction, and retries
 
 - **Story, requirements or operations:** S-08, REQ-018, REQ-039, REQ-041, REQ-042
-- **Not implemented:** DESIGN-OI-14
 
 ```mermaid
 stateDiagram-v2
@@ -713,7 +703,6 @@ stateDiagram-v2
 ### KF-04 — Retrieval
 
 - **Story, requirements or operations:** S-05, REQ-020, REQ-021, REQ-027
-- **Not implemented:** DESIGN-OI-14
 
 ```mermaid
 sequenceDiagram
@@ -735,7 +724,6 @@ sequenceDiagram
 ### KF-05 — Removal
 
 - **Story, requirements or operations:** REQ-023
-- **Not implemented:** DESIGN-OI-14
 
 ```mermaid
 sequenceDiagram
@@ -1053,7 +1041,6 @@ Each phase runs even if a previous phase fails.
 - **DESIGN-OI-11** — [#35](https://github.com/npstash/gustav_rag_worker/issues/35): No key flow shows S-06. This document does not give the order of the operations for principal registration, grants and revocation.
 - **DESIGN-OI-12** — [#36](https://github.com/npstash/gustav_rag_worker/issues/36): No key flow shows S-07. The recovery role is no element of sections 3 to 5, and section 9.3 gives only a part of the order of the restore.
 - **DESIGN-OI-13** — [#37](https://github.com/npstash/gustav_rag_worker/issues/37): KF-03 shows no transition out of `retry_wait`, none for an expired lease and none for a retry by the operator. This document does not give the state of the job after them.
-- **DESIGN-OI-14** — [#38](https://github.com/npstash/gustav_rag_worker/issues/38): The repository has no code. No architecture choice and no key flow is implemented.
 
 ## 11. Default values
 
