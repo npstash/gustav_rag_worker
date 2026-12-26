@@ -35,7 +35,7 @@ None.
 | REQ-022 | Application container | RAG publisher | TRACE-OI-01 |
 | REQ-023 | Application container | RAG publisher | TRACE-OI-01 |
 | REQ-024 | Application container | RAG publisher | TRACE-OI-01 |
-| REQ-025 | Application container | MCP gateway | TRACE-OI-01 |
+| REQ-025 | Application container | MCP service | TRACE-OI-01 |
 | REQ-026 | — | — | TRACE-OI-01 |
 | REQ-027 | Application container | Authorization | TRACE-OI-01 |
 | REQ-028 | Application container | Credentials | TRACE-OI-01 |
@@ -60,9 +60,9 @@ None.
 | REQ-042 | Application container | — | TRACE-OI-01 |
 | REQ-043 | Application container | — | TRACE-OI-01 |
 | REQ-044 | Application container | — | TRACE-OI-01 |
-| UI-01 | Application container | MCP gateway | TRACE-OI-01 |
+| UI-01 | Application container | MCP service | TRACE-OI-01 |
 | UI-02 | Application container | — | TRACE-OI-01 |
 
 ## 2. Open issues
 
-- **TRACE-OI-01** — The repository has no code. No requirement has a module.
+- **TRACE-OI-01** — [#38](https://github.com/npstash/gustav_rag_worker/issues/38): The repository has no code. No requirement has a module.

@@ -4,7 +4,9 @@
 
 ## Terms
 
+- **worker:** The part of gustav_rag_worker that imports the sources: it discovers the objects, extracts the evidence and publishes it.
 - **collection:** The documents of one account or of one source. A grant gives access to a collection.
+- **document:** One imported object of a source: a recording, a photo, a mail message or a Google Doc.
 - **document version:** The extracted content of one revision of a document, made with one processing profile. Retrieval shows one version of a document: the visible version.
 - **evidence:** Text that the worker extracts from a document, with a locator to its place in the document. A generated summary is not evidence.
 - **evidence chunk:** One part of the extracted text of a document version. It has an evidence locator and an original reference.
