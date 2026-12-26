@@ -36,8 +36,7 @@
 - Summaries, evidence chunks, embeddings, and local hybrid search.
 - Authenticated MCP access to authorized accounts, with original links and recording filenames.
 - Secret access through the credential store of maya-auth.
-- One application image and a separate PostgreSQL container on the target host.
-- Ubuntu Server and Docker on the target host (PRD-OI-02).
+- One application image and a separate PostgreSQL container on the target host (PRD-OI-02).
 - Image releases, Compose deployment, operator instructions, monitoring, and encrypted Borg backups.
 
 ### Out of scope (non-goals)

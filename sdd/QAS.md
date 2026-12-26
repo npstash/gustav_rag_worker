@@ -93,7 +93,7 @@
 | PRD entry | Scenarios |
 | --- | --- |
 | S-01 | QAS-006 |
-| S-02 | none |
+| S-02 | QAS-006 |
 | S-03 | none |
 | S-04 | none |
 | S-05 | QAS-006 |

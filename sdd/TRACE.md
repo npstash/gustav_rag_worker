@@ -47,7 +47,7 @@
 | REQ-034 | Backup container | — | — |
 | REQ-035 | Backup container | Backup coordinator | — |
 | REQ-036 | Backup container | Backup coordinator | — |
-| REQ-037 | Backup container | — | — |
+| REQ-037 | — | — | — |
 | REQ-038 | Backup container | — | — |
 | REQ-039 | Application container | Job repository | — |
 | REQ-039 | Application container | RAG publisher | — |
@@ -61,4 +61,4 @@
 
 ## 2. Open issues
 
-None.
+- **TRACE-OI-01** — The repository has no code. No requirement has a module.

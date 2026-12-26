@@ -24,7 +24,7 @@
 - **Requirements:** REQ-002, REQ-004, REQ-040
 - **ADRs:** none
 
-The scheduler polls each source at POLL_INTERVAL (300 s). No source sends an event to the worker.
+The scheduler polls each source at POLL_INTERVAL (300 s). Source polling requires no inbound webhook.
 The job repository commits the events, the jobs and the cursor of one page together.
 Extraction and publication run as leased jobs after the commit. KF-01 and KF-02 show the full path.
 
@@ -164,7 +164,7 @@ sequenceDiagram
 
 The scheduler shares WORKER_CONCURRENCY (2 jobs) among the source queues and gives MODEL_CONCURRENCY (1 request) to model work.
 QUEUE_HIGH_WATER (10000 jobs) limits discovery. A failed dependency delays only the jobs that need it.
-Each container has a memory cap. The model router is the only path to a model. It rejects a cloud route unless MODEL_CLOUD_ALLOWED (`false`) permits it.
+Each container has a memory cap. The model router enforces the content policy. It rejects a cloud route unless MODEL_CLOUD_ALLOWED (`false`) permits it.
 
 ```mermaid
 flowchart LR
@@ -172,7 +172,7 @@ flowchart LR
     Q2[Queue of source 2] --> S
     S --> P[Stage executor]
     P -->|MODEL_CONCURRENCY| M[Model router]
-    M -->|always| L[Local route]
+    M --> L[Local route]
     M -->|only with MODEL_CLOUD_ALLOWED and a request cap| C[Cloud route]
 ```
 
@@ -565,7 +565,7 @@ The worker never creates, writes, generates, rotates, or stores a secret.
 
 #### Job and artifact repositories
 
-KF-03 shows the states of a job.
+KF-03 shows the states of a job (DESIGN-OI-13).
 The repository commits identified events, jobs or explicit terminal exclusions, and their cursor together.
 It rejects a cursor change if it cannot account for the entire page.
 Unique event keys and upserts permit replay without duplicate work.
@@ -618,7 +618,7 @@ sequenceDiagram
     alt recordings
         W->>F: Walk the read-only roots
     else photos
-        W->>N: Read a collection page
+        W->>N: Read the photo folders with PROPFIND
     else mail and documents
         W->>G: Read inventory or change page
     end
@@ -678,12 +678,9 @@ stateDiagram-v2
     pending --> leased: claim with lease and fence
     leased --> done: stage complete
     leased --> retry_wait: transient timeout, quota error, or server failure
-    retry_wait --> pending: delay elapsed
-    leased --> pending: lease expired
     leased --> blocked_capability: capability unavailable
     leased --> blocked_auth: credential failure
     leased --> dead_letter: retry budget exhausted, permanent schema error, or unsupported type
-    dead_letter --> pending: retry by the operator
     done --> [*]
 ```
 
@@ -1030,7 +1027,8 @@ Each phase runs even if a previous phase fails. Test output belongs in the proje
 - **DESIGN-OI-09** — [#8](https://github.com/npstash/gustav_rag_worker/issues/8): Credential mappings, disk UUIDs, and independent recovery material.
 - **DESIGN-OI-10** — [#10](https://github.com/npstash/gustav_rag_worker/issues/10): Role-specific file mounts for secrets supplied by file, including the TLS key.
 - **DESIGN-OI-11** — No key flow shows S-06. This document does not give the order of the operations for principal registration, grants and revocation.
-- **DESIGN-OI-12** — No key flow shows S-07. The recovery role is no element of sections 3 to 5, and this document does not give the restore as operations in an order.
+- **DESIGN-OI-12** — No key flow shows S-07. The recovery role is no element of sections 3 to 5, and section 9.3 gives only a part of the order of the restore.
+- **DESIGN-OI-13** — KF-03 shows no transition out of `retry_wait`, none for an expired lease and none for a retry by the operator. This document does not give the state of the job after them.
 
 ## 11. Default values
 
