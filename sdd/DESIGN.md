@@ -372,7 +372,7 @@ Database queries check authorization again. The worker can publish evidence but 
 
 The embedded local RAG backend has a replaceable interface.
 An external adapter must preserve publication, authorization, deletion, and citation behavior.
-The worker rejects an incompatible adapter.
+The system rejects an incompatible adapter.
 
 PostgreSQL uses its `simple` text-search configuration for mixed Polish and English text.
 The RAG backend uses multilingual embeddings and exact vector search inside authorized partitions.
@@ -871,6 +871,7 @@ Build arguments, image layers, Compose interpolation, and command arguments carr
 Compose pulls the application image and the PostgreSQL image with pgvector. External source and model services remain separate.
 The application, backup, maintenance, and recovery roles use the same application image.
 The application role runs the worker, RAG, and MCP roles of REQ-032 in the application container.
+The backup role is the backup role of REQ-032. REQ-032 does not name the maintenance and recovery roles.
 The maintenance role runs once and has no published port.
 
 | Dependency | Container | Use |
@@ -1031,7 +1032,7 @@ Each phase runs even if a previous phase fails.
 - **DESIGN-OI-02** — [#2](https://github.com/npstash/gustav_rag_worker/issues/2): Source roots, account list, photo folders, Google project identifiers, and consent configuration.
 - **DESIGN-OI-03** — [#3](https://github.com/npstash/gustav_rag_worker/issues/3): A verified diarization backend and its long-recording capabilities.
 - **DESIGN-OI-04** — [#4](https://github.com/npstash/gustav_rag_worker/issues/4): Model IDs, digests, context limits, embedding dimensions, and verified vision capabilities.
-- **DESIGN-OI-05** — [#5](https://github.com/npstash/gustav_rag_worker/issues/5): Deployed broker and OpenCode API versions and verified session tool isolation.
+- **DESIGN-OI-05** — [#5](https://github.com/npstash/gustav_rag_worker/issues/5): Deployed broker API version and verified session tool isolation.
 - **DESIGN-OI-06** — [#6](https://github.com/npstash/gustav_rag_worker/issues/6): Dedicated broker authorization or an accepted operational trust boundary.
 - **DESIGN-OI-07** — [#24](https://github.com/npstash/gustav_rag_worker/issues/24): Separate credentials of the application role and the backup role.
 - **DESIGN-OI-08** — [#7](https://github.com/npstash/gustav_rag_worker/issues/7): Image digests and certificate identity.
