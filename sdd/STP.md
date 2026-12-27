@@ -79,6 +79,8 @@ No test is written. DESIGN and this plan state these properties of the planned t
 | DESIGN 6.2: Model adapters | STP-OI-01, STP-OI-02 |
 | DESIGN 6.2: Credentials | STP-OI-01, STP-OI-02 |
 | DESIGN 6.2: Job and artifact repositories | STP-OI-01, STP-OI-02 |
+| DESIGN 6.2: RAG publisher | STP-OI-01, STP-OI-02 |
+| DESIGN 6.2: Backup coordinator | STP-OI-01, STP-OI-02 |
 | DESIGN 8.2 | STP-OI-02 |
 | DESIGN 8.3 | STP-OI-01 |
 | DESIGN 8.4 | STP-OI-01, STP-OI-02, STP-OI-06 |
