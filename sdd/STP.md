@@ -81,13 +81,11 @@ No test is written. DESIGN and this plan state these properties of the planned t
 | DESIGN 6.2: Job and artifact repositories | STP-OI-01, STP-OI-02 |
 | DESIGN 6.2: RAG publisher | STP-OI-01, STP-OI-02 |
 | DESIGN 6.2: Backup coordinator | STP-OI-01, STP-OI-02 |
+| DESIGN 8.1 | STP-OI-07 |
 | DESIGN 8.2 | STP-OI-02 |
 | DESIGN 8.3 | STP-OI-01 |
 | DESIGN 8.4 | STP-OI-01, STP-OI-02, STP-OI-06 |
 | DESIGN 8.5 | STP-OI-02 |
-| DESIGN 9.1 | STP-OI-02, STP-OI-06 |
-| DESIGN 9.2 | STP-OI-06 |
-| DESIGN 9.3 | STP-OI-02 |
 
 ## 2. Tests with the external services
 
@@ -420,3 +418,4 @@ Preconditions: The target host runs representative model services. An isolated d
 - **STP-OI-04** — [#32](https://github.com/npstash/gustav_rag_worker/issues/32): The tests of section 2 are planned. They are not written. The framework and the command of section 2 are not known.
 - **STP-OI-05** — [#33](https://github.com/npstash/gustav_rag_worker/issues/33): The tests of section 3 are planned. They are not written. The framework and the command of section 3 are not known.
 - **STP-OI-06** — [#34](https://github.com/npstash/gustav_rag_worker/issues/34): The checks of the static phase for the items of section 1 are planned. They are not written.
+- **STP-OI-07** — [#46](https://github.com/npstash/gustav_rag_worker/issues/46): The tests of the relational state of section 1 are planned. They are not written.
