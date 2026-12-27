@@ -113,7 +113,7 @@ As an operator, I need imports to run without manual intervention.
 ## 7. Constraints
 
 - **C-01** — Model processing stays local unless the operator explicitly permits a cloud route.
-- **C-02** — The worker uses one application image, configurable primary storage, and a separate backup disk.
+- **C-02** — The system uses one application image, configurable primary storage, and a separate backup disk.
 
 ## 8. Open issues
 

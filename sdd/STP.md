@@ -92,7 +92,7 @@ No test is written. DESIGN and this plan state these properties of the planned t
 - **Framework:** not known (STP-OI-04)
 - **Command:** not known (STP-OI-04)
 - **Marks:** none
-- **Needs:** The services that the system uses: Nextcloud AIO, the Google accounts, the local audio service, the Agent Broker, OpenCode, the local model services, an enabled cloud route, PostgreSQL with pgvector, a credential daemon with a vault, and Borg. An MCP client that trusts the local certificate authority. A build of the application image. The credentials of these services.
+- **Needs:** The services that the system uses: Nextcloud AIO, the Google accounts, the local audio service, the Agent Broker with OpenCode, LiteLLM, the local model services, an enabled cloud route, PostgreSQL with pgvector, a credential daemon with a vault, and Borg. An MCP client that trusts the local certificate authority. A build of the application image. The credentials of these services.
 
 | Item | Tests |
 | --- | --- |
@@ -277,11 +277,11 @@ Preconditions: A test corpus has balanced source types, Polish and English queri
 
 ### M-13 — Job control and recovery
 
-Preconditions: Isolated jobs, source revisions, stage controls and a second worker are available.
+Preconditions: Isolated jobs, source revisions, stage controls and a second stage executor are available.
 
 1. Pause and resume source imports locally. Expect no new imports while paused and continued work after resume.
 2. Stop the worker during extraction and restart it. Expect recovery from durable checkpoints without duplicate visible content.
-3. Delay a lease holder beyond expiry. Expect its publication to fail after another worker claims the job.
+3. Delay a lease holder beyond expiry. Expect its publication to fail after another stage executor claims the job.
 4. Delete a source revision during extraction. Expect the deletion to take precedence.
 5. Retry a failed job after restoring its dependency. Expect completion and redacted local feedback.
 6. Reindex with a changed processing profile. Expect one complete active profile and valid rollback to its predecessor.
@@ -306,7 +306,7 @@ Preconditions: An isolated backup disk, a compatible database client and ongoing
 3. Back up during scans, model calls and publication. Expect one consistent database and artifact snapshot.
 4. Verify the archive and all manifest members. Expect correct hashes, quota state and broker checkpoints without plaintext secrets.
 5. Check role access to independent credential recovery material. Expect no ordinary application access.
-6. Change a credential revision outside the worker. Expect stale coverage until the operator refreshes the recovery set.
+6. Change a credential revision outside the system. Expect stale coverage until the operator refreshes the recovery set.
 
 ### M-16 — Backup failures and retention
 
@@ -355,7 +355,7 @@ Preconditions: A tested archive, previous image, pinned replacement image and is
 
 Preconditions: The target host runs representative model services. An isolated dataset and separate storage are available.
 
-1. Exercise concurrent processing under the configured memory caps. Expect adequate memory for the worker and existing services.
+1. Exercise concurrent processing under the configured memory caps. Expect adequate memory for the system and existing services.
 2. Measure storage throughput during imports and a trial restore. Expect the backup and local restoration targets of QAS-004.
 3. If database relocation is necessary, back up before changing its configured location. Expect a verified recovery point.
 4. Restore into the selected location on the isolated deployment. Expect valid disk identity and a usable database before activation.
