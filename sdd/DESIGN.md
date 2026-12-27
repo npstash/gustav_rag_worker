@@ -212,13 +212,12 @@ flowchart LR
     R -->|transcribe audio, multipart HTTP| T[Local audio service]
     R -->|request summaries, HTTP and SSE| B[Agent Broker]
     B -->|run a session, provider API| C[OpenCode or Claude SDK]
-    R -->|request text, session API| D[Optional direct OpenCode]
-    D -->|request generation, model API| M[Local model or permitted cloud service]
-    C -->|request generation, model API| M
-    R -->|request local vision and embeddings, HTTP API| L[Local model services]
+    C -->|request generation, model API| M[Local model or permitted cloud service]
+    R -->|request embeddings, HTTP| E[LiteLLM]
+    R -->|request local vision, HTTP API| L[Local model services]
     R -->|write encrypted Borg archives, filesystem| U[(Backup disk)]
     classDef external stroke-dasharray: 4 4
-    class B,C,D,M external
+    class B,C,M external
 ```
 
 - **Operator:** Manages external services and grants source access.
@@ -231,9 +230,9 @@ flowchart LR
 - **Local audio service:** Returns transcripts and speaker turns.
 - **Agent Broker:** Routes summary requests through isolated sessions.
 - **OpenCode or Claude SDK:** Runs sessions for the broker.
-- **Optional direct OpenCode:** Accepts model requests through its session API.
 - **Local model or permitted cloud service:** Generates output for the selected route.
-- **Local model services:** Supply vision output and embeddings.
+- **LiteLLM:** Supplies embeddings.
+- **Local model services:** Supply vision output.
 - **Backup disk:** Stores the encrypted archives.
 
 A result identifies the original resource. The source system controls access to that resource.
@@ -260,7 +259,7 @@ flowchart TB
         GD[Gmail, Drive and Docs]
         T[Local audio service]
         AB[Agent Broker]
-        D[Optional direct OpenCode]
+        LL[LiteLLM]
         L[Local model services]
     end
     W -->|fetch and extract, source and model APIs| E
@@ -477,12 +476,12 @@ Each Google account uses its own OAuth identity.
 The selected project enables the Gmail, Drive, and Docs APIs.
 Read-only scopes cover Gmail, Drive metadata for discovery, and Docs content for extraction.
 The worker uses user authorization for consumer Gmail.
-The operator obtains the client and offline refresh token outside the worker.
+The operator obtains the client and offline refresh token outside the system.
 
-Native-app consent can use loopback and PKCE. The worker has no consent command or callback listener.
+Native-app consent can use loopback and PKCE. The system has no consent command or callback listener.
 Access tokens stay in memory. The worker refreshes them before expiry.
 The operator verifies consent configuration and token lifetime for the configured account.
-A replacement refresh token blocks the account until the operator supplies it and restarts the worker.
+A replacement refresh token blocks the account until the operator supplies it and restarts the system.
 
 An `invalid_grant` response blocks the account without repeated refresh attempts.
 
@@ -517,7 +516,7 @@ ALLOW_INCOMPLETE_DIARIZATION (`false`) controls incomplete publication with the 
 
 #### Model adapters
 
-The default summary route selects the dedicated local-only OpenCode agent BROKER_AGENT.
+The default summary route selects the dedicated local-only OpenCode agent BROKER_AGENT. The value of BROKER_AGENT is not known (DESIGN-OI-15).
 BROKER_URL (`http://gustav_agent_broker:38443`) serves the session API and event stream with Basic authentication.
 The adapter creates an isolated session through `/agents/{agent}/sessions`.
 The request names the client BROKER_CLIENT (`gustav_rag_worker`), the user BROKER_USER, and a new chat with BROKER_WORKSPACE (`gustav_rag_worker`), BROKER_MODEL, and `force` `true`, which makes a missing workspace folder. Its tool policy allows no tool.
@@ -531,10 +530,8 @@ The adapter checks session state and results after ambiguous delivery.
 The shared broker account has privileged access. It does not isolate individual agents.
 Production isolation uses a dedicated broker instance or gateway policy.
 The summary model never receives the broker credential.
-The optional adapter uses the OpenAPI session contract at OPENCODE_URL (HTTP through the Docker host gateway, port 4096).
-The v1 adapter selects a model by provider and model ID.
+The system reaches OpenCode only through the Agent Broker.
 
-Neither the broker routes nor an OpenAI chat endpoint define the direct OpenCode interface.
 A route needs a verified contract and a working agent behind it.
 
 When broker sessions cannot accept images, the worker sends normalized bytes to the OpenAI-compatible LM_STUDIO_URL.
@@ -542,9 +539,10 @@ It sends no URL for the model to fetch.
 A fixture verifies the model can identify distinct objects and visible text.
 A successful HTTP response alone does not establish image support.
 
-The adapter calls `/api/embed` at OLLAMA_URL (HTTP through the Docker host gateway, port 11434) with truncation disabled.
-It rejects non-finite values and vectors that do not match EMBEDDING_DIMENSIONS (768 dimensions).
-The embedding profile identifies EMBEDDING_MODEL (`embeddinggemma`) by digest and records dimensions, tokenizer profile, and normalization policy.
+The adapter requests the embeddings from LiteLLM at LITELLM_URL (`http://litellm:4000`), with a key of LiteLLM.
+The form of the call, the model names and the key are not known (DESIGN-OI-14).
+The adapter rejects non-finite values and vectors that do not match EMBEDDING_DIMENSIONS (768 dimensions).
+The embedding profile identifies EMBEDDING_MODEL by digest and records dimensions, tokenizer profile, and normalization policy.
 
 Optional cloud routes use Cloudflare GLM or Claude through the broker.
 MODEL_CLOUD_ALLOWED (`false`) controls disclosure of queries, source text, images, summaries, and diagnostics.
@@ -580,7 +578,7 @@ The preload removes the secret variables from the environment before a process s
 A missing value raises `SecretNotFoundError` during preload. The process stops.
 An unknown logical name raises `CredentialStoreError`. Errors contain no secret values.
 
-The worker never creates, writes, generates, rotates, or stores a secret.
+The system never creates, writes, generates, rotates, or stores a secret.
 
 #### Job and artifact repositories
 
@@ -658,7 +656,7 @@ sequenceDiagram
     participant T as Local audio service
     participant L as Local model services
     participant B as Agent Broker
-    participant O as Optional direct OpenCode
+    participant E as LiteLLM
     participant A as Immutable artifacts
     participant R as RAG backend
     W->>D: Claim job with lease and fence
@@ -671,14 +669,9 @@ sequenceDiagram
     else mail or document
         W->>G: Fetch stable revision
     end
-    alt broker route
-        W->>B: Summarize within policy
-        B-->>W: Structured output
-    else direct route
-        W->>O: Summarize within policy
-        O-->>W: Structured output
-    end
-    W->>L: Embed the chunks
+    W->>B: Summarize within policy
+    B-->>W: Structured output
+    W->>E: Embed the chunks
     W->>W: Validate
     W->>A: Persist immutable artifacts
     W->>R: Stage version and embeddings
@@ -713,7 +706,7 @@ sequenceDiagram
     participant G as MCP service
     participant R as RAG backend
     participant D as PostgreSQL and pgvector
-    participant L as Local model services
+    participant L as LiteLLM
     A->>G: Submit query and bearer token
     G->>R: Send trusted principal and bounded query
     R->>D: Resolve authorized active partitions
@@ -831,8 +824,9 @@ The configuration holds no secret values.
 | RAG | Cursor signing key selected by `rag.cursor_key_secret` |
 | Nextcloud | Read-only account name and app password |
 | Google account | OAuth client ID, client secret, and supplied refresh token |
-| Broker and direct OpenCode | Separate account name and password for each enabled route |
-| Local models | Model API key and optional embedding API key |
+| Broker | Account name and password |
+| Local models | Model API key |
+| LiteLLM | Key of LiteLLM (DESIGN-OI-14) |
 | Borg | Passphrase selected by `backup.passphrase_secret` |
 
 The application services preload database, TLS, cursor, and enabled dependency secrets.
@@ -844,7 +838,7 @@ Principal registration also selects the supplied principal token.
 Status, import pause and resume, job retry, and reindexing select the application database credential.
 Runtime processes never enroll a clone or change administrative keys.
 
-The operator supplies all credentials outside the worker, including refresh tokens, bearer tokens, and database role passwords.
+The operator supplies all credentials outside the system, including refresh tokens, bearer tokens, and database role passwords.
 A token uses URL-safe text from at least MCP_TOKEN_MIN_BYTES (32 bytes) of random data.
 Each token has its own logical name.
 The operator restarts the affected containers after a secret changes.
@@ -876,6 +870,7 @@ Build arguments, image layers, Compose interpolation, and command arguments carr
 
 Compose pulls the application image and the PostgreSQL image with pgvector. External source and model services remain separate.
 The application, backup, maintenance, and recovery roles use the same application image.
+The application role runs the worker, RAG, and MCP roles of REQ-032 in the application container.
 The maintenance role runs once and has no published port.
 
 | Dependency | Container | Use |
@@ -942,8 +937,9 @@ The internal RAG listener uses RAG_BIND (`127.0.0.1:8081`).
 Only the private Docker network exposes DB_HOST (Compose service `db`) at DB_PORT (5432 TCP).
 The backup service has only the private database network and no listener.
 The application is in the private database network and in the Docker network `gustav`.
-It calls the Agent Broker and the audio service by their container names in `gustav`, over HTTP.
+It calls the Agent Broker, the audio service and LiteLLM by their container names in `gustav`, over HTTP.
 It sends the login of the broker to the Agent Broker. It sends no API key to the audio service.
+It sends a key of LiteLLM to LiteLLM (DESIGN-OI-14).
 
 Health checks and metrics have no LAN port. Each Compose health check uses HEALTH_TIMEOUT (5 s).
 
@@ -955,7 +951,6 @@ Health checks and metrics have no LAN port. Each Compose health check uses HEALT
 The application has outbound access to Google and permitted model services.
 Containers require no host network, privileged mode, or Docker socket.
 
-The default bridge URLs map the container gateway alias to the target host.
 A containerized dependency can join a private network.
 A native dependency can use a dedicated bridge address restricted to the application subnet.
 The application does not reconfigure existing listeners.
@@ -1045,6 +1040,8 @@ Each phase runs even if a previous phase fails.
 - **DESIGN-OI-11** — [#35](https://github.com/npstash/gustav_rag_worker/issues/35): No key flow shows S-06. This document does not give the order of the operations for principal registration, grants and revocation.
 - **DESIGN-OI-12** — [#36](https://github.com/npstash/gustav_rag_worker/issues/36): No key flow shows S-07. The recovery role is no element of sections 3 to 5, and section 9.3 gives only a part of the order of the restore.
 - **DESIGN-OI-13** — [#37](https://github.com/npstash/gustav_rag_worker/issues/37): KF-03 shows no transition out of `retry_wait`, none for an expired lease and none for a retry by the operator. This document does not give the state of the job after them.
+- **DESIGN-OI-14** — [#41](https://github.com/npstash/gustav_rag_worker/issues/41): The API form of the embedding call at LiteLLM, the model names, the key of LiteLLM, the configuration keys of LiteLLM, and the check that a model at LiteLLM is local.
+- **DESIGN-OI-15** — [#42](https://github.com/npstash/gustav_rag_worker/issues/42): The agent name that the system sends to the Agent Broker for OpenCode.
 
 ## 11. Default values
 
@@ -1097,7 +1094,7 @@ The endpoint rows below describe the address roles without deployment host names
 | FILE_STABLE_WINDOW | 60 | s | worker.file_stable_seconds | Recording stability window |
 | MISSING_SCANS | 2 | scans | worker.missing_complete_scans | Complete absent scans before inferred removal |
 | SOURCE_ACCESS_TTL | 86400 | s | worker.source_access_ttl_seconds | Maximum unverified collection access age |
-| WORKER_CONCURRENCY | 2 | jobs | worker.concurrency | Global extraction workers |
+| WORKER_CONCURRENCY | 2 | jobs | worker.concurrency | Concurrent stage executors, for all source queues |
 | MODEL_CONCURRENCY | 1 | requests | worker.model_concurrency | Shared model work ceiling |
 | JOB_ATTEMPTS | 6 | attempts | worker.attempts | Includes first attempt |
 | BACKOFF_INITIAL | 5 | s | worker.backoff_initial_seconds | Retry delay base |
@@ -1121,11 +1118,10 @@ The endpoint rows below describe the address roles without deployment host names
 | BROKER_USER | — | user ID | models.broker.user | User of the chats at the broker |
 | BROKER_WORKSPACE | gustav_rag_worker | name | models.broker.workspace | Workspace of the chats |
 | BROKER_MODEL | — | model ID | models.broker.model | Summary model of the agent |
-| OPENCODE_URL | HTTP through the Docker host gateway, port 4096 | URL | models.opencode.base_url | Optional direct adapter |
+| LITELLM_URL | `http://litellm:4000` | URL | DESIGN-OI-14 | LiteLLM in the Docker network `gustav` |
 | LM_STUDIO_URL | — | URL | models.lm_studio.base_url | Configured local-network model server |
-| OLLAMA_URL | HTTP through the Docker host gateway, port 11434 | URL | models.ollama.base_url | Local embeddings and optional text model |
-| EMBEDDING_MODEL | embeddinggemma | model ID | models.ollama.embedding_model | Candidate; validate availability and quality |
-| EMBEDDING_DIMENSIONS | 768 | dimensions | models.ollama.embedding_dimensions | Candidate profile; reject runtime mismatch |
+| EMBEDDING_MODEL | — | model ID | DESIGN-OI-14 | Embedding model at LiteLLM |
+| EMBEDDING_DIMENSIONS | 768 | dimensions | DESIGN-OI-14 | Candidate profile; reject runtime mismatch |
 | AUDIO_URL | `http://gustav_audio_service:38445` | URL | audio.base_url | Audio service in the Docker network `gustav` |
 | AUDIO_MODEL | default | configuration ID or alias | audio.model | Speech model of the audio service |
 | AUDIO_PART_BYTES | 24000000 | bytes | audio.part_max_bytes | Conservative encoded upload bound |
